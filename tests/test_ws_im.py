@@ -141,3 +141,42 @@ def test_im_send_image_upload_failure():
     with pytest.raises(WSRemoteError):
         im.send_image(55, b'bad')
     im.close()
+
+
+def test_im_ready_resets_when_connection_drops():
+    import time
+    auth = make_auth()
+    server = FakeServer(auth, role='im')
+    server.sessions_payload = session_payload()
+    im = AcIM(auth_provider=AuthProvider(auth), image_uploader=FakeUploader(),
+              transport_factory=server.factory, request_timeout=1.0, auto_reconnect=True,
+              reconnect_delay=0.2, max_reconnect_attempts=1)
+    im.start()
+    assert im._ready_event.wait(1.0) and im.ready
+    server.transports[0].close()
+    deadline = time.time() + 1.0
+    while time.time() < deadline and im.ready:
+        time.sleep(0.01)
+    assert not im.ready
+    im.close()
+
+
+def test_im_reader_compat_callback():
+    auth = make_auth()
+    server = FakeServer(auth, role='im')
+    server.sessions_payload = session_payload()
+    seen = []
+
+    class ReaderIM(AcIM):
+        def reader(self, seq_id, command, result):
+            seen.append(command)
+
+    im = ReaderIM(auth_provider=AuthProvider(auth), image_uploader=FakeUploader(),
+                  transport_factory=server.factory, request_timeout=1.0, auto_reconnect=False)
+    im.start()
+    assert im._ready_event.wait(1.0)
+    frame = make_downstream_frame('Push.Message', message_payload('r'), seq_id=777,
+                                 key=server.sess_key, key_mode=2, instance_id=7)
+    server.transports[0].push(frame)
+    assert 'Push.Message' in seen
+    im.close()

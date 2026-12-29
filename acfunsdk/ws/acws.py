@@ -49,6 +49,9 @@ class AcWebSocket:
         self._conn = conn
         self.protos = conn.protos
         self.ws_link = conn.ws_links[0] if conn.ws_links else None
+        register = getattr(self.acer, '_register_ws_session', None)
+        if callable(register):
+            register(self)
         try:
             conn.start()
             self.is_register_done = True

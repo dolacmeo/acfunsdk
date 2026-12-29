@@ -287,3 +287,40 @@ def test_live_close_wakes_start_waiting_enter_room():
     assert not thread.is_alive()
     assert errors
 
+
+def test_live_close_during_snapshot_prevents_start():
+    from acfunsdk.ws.exceptions import WSClosed
+    auth = make_auth()
+    holder = {}
+
+    class ClosingRoomProvider(RoomProvider):
+        def snapshot(self):
+            holder['room'].close()
+            return make_room()
+
+    server = FakeServer(auth, role='live')
+    room = AcLiveRoom(auth_provider=AuthProvider(auth), room_provider=ClosingRoomProvider(make_room()),
+                      gift_provider=GiftProvider(), transport_factory=server.factory,
+                      request_timeout=1.0, auto_reconnect=False)
+    holder['room'] = room
+    with pytest.raises(WSClosed):
+        room.start()
+
+
+def test_live_backpressure_event_emitted():
+    auth = make_auth()
+    server = FakeServer(auth, role='live')
+    server.heartbeat_interval_ms = 60000
+    room = AcLiveRoom(auth_provider=AuthProvider(auth), room_provider=RoomProvider(make_room()),
+                      gift_provider=GiftProvider(), transport_factory=server.factory,
+                      request_timeout=1.0, auto_reconnect=False, max_queue_size=1)
+    room.start()
+    while not room._events.empty():
+        room._events.get_nowait()
+    room._last_backpressure = 0.0
+    room._emit(LiveEvent(kind='action', signal='A', payload={}, message_type='M'))
+    room._emit(LiveEvent(kind='action', signal='B', payload={}, message_type='M'))
+    items = list(room._events.queue)
+    assert any(e.signal == 'WSBackpressure' for e in items)
+    assert room.dropped_events == 1
+    room.close()

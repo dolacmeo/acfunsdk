@@ -92,3 +92,10 @@ def test_message_request_client_seq_unique():
     m2.ParseFromString(up2.payloadData)
     assert m1.clientSeqId != m2.clientSeqId
 
+
+def test_invalid_ssecurity_key_raises_protocol_error():
+    auth = WsAuth(uid=1, did='d', is_logined=False,
+                  ssecurity=base64.standard_b64encode(b'bad').decode('ascii'), visitor_st='v')
+    maker = ProtosMaker(auth, role='live')
+    with pytest.raises(WSProtocolError):
+        maker.BasicRegister_Request()

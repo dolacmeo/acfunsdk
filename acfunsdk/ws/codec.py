@@ -138,6 +138,16 @@ def message_to_dict(message) -> dict:
     return json.loads(MessageToJson(message, preserving_proto_field_name=False))
 
 
+def _parse_message(cls, data: bytes):
+    """解析 protobuf 消息并把 DecodeError 统一包装为 WSProtocolError。"""
+    message = cls()
+    try:
+        message.ParseFromString(data)
+    except DecodeError as exc:
+        raise WSProtocolError(f'{cls.__name__} 解析失败: {exc}') from exc
+    return message
+
+
 def parse_signal_payload(msg_type: str, signal: str, payload: bytes) -> dict | None:
     """按直播信号类型解析 payload；没有映射时返回 None。"""
     loader = ProtosMap.live_messages.get(f'{msg_type}.loader', {}).get(signal)
@@ -152,14 +162,20 @@ def _decode_key(value: str | bytes) -> bytes:
     if isinstance(value, (bytes, bytearray)):
         return bytes(value)
     try:
-        return base64.standard_b64decode(value)
+        key = base64.standard_b64decode(value)
     except Exception as exc:
         raise WSProtocolError(f'ssecurity 不是合法 base64: {exc}') from exc
+    if len(key) not in (16, 24, 32):
+        raise WSProtocolError(f'AES 密钥长度无效: {len(key)} 字节')
+    return key
 
 
 def _aes_encrypt(key: bytes, payload: bytes) -> bytes:
     iv = Random.new().read(AES.block_size)
-    cipher = AES.new(key, AES.MODE_CBC, iv)
+    try:
+        cipher = AES.new(key, AES.MODE_CBC, iv)
+    except ValueError as exc:
+        raise WSProtocolError(f'AES 密钥无效: {exc}') from exc
     return iv + cipher.encrypt(pad(payload, AES.block_size, 'pkcs7'))
 
 
@@ -168,7 +184,10 @@ def _aes_decrypt(key: bytes, data: bytes) -> bytes:
         raise WSProtocolError('加密 payload 长度不足')
     iv = data[:IV_LENGTH]
     payload = data[IV_LENGTH:]
-    cipher = AES.new(key, AES.MODE_CBC, iv)
+    try:
+        cipher = AES.new(key, AES.MODE_CBC, iv)
+    except ValueError as exc:
+        raise WSProtocolError(f'AES 密钥无效: {exc}') from exc
     try:
         return unpad(cipher.decrypt(payload), AES.block_size, 'pkcs7')
     except ValueError as exc:
@@ -480,18 +499,15 @@ class ProtosMaker:
             raise WSRemoteError(getattr(payload, 'errorMsg', '') or f'error {error_code}', code=error_code,
                                 command=command, seq_id=int(getattr(header, 'seqId', 0) or 0))
         if command in ('Global.ZtLiveInteractive.CsCmd',):
-            cmd_ack = ZtLiveCsCmd_pb2.ZtLiveCsCmdAck()
-            cmd_ack.ParseFromString(payload.payloadData)
+            cmd_ack = _parse_message(ZtLiveCsCmd_pb2.ZtLiveCsCmdAck, payload.payloadData)
             ack_type = cmd_ack.cmdAckType
             if ack_type in ProtosMap.live_acks:
                 cls = ProtosMap.live_acks[ack_type]
-                msg = cls()
-                msg.ParseFromString(cmd_ack.payload)
+                msg = _parse_message(cls, cmd_ack.payload)
                 return int(header.seqId), f'LiveCmd.{ack_type}', message_to_dict(msg)
             return int(header.seqId), 'Global.ZtLiveInteractive.CsCmd', message_to_dict(cmd_ack)
         if command == 'Push.ZtLiveInteractive.Message':
-            live_push = ZtLiveScMessage_pb2.ZtLiveScMessage()
-            live_push.ParseFromString(payload.payloadData)
+            live_push = _parse_message(ZtLiveScMessage_pb2.ZtLiveScMessage, payload.payloadData)
             msg_type = live_push.messageType
             if int(live_push.compressionType) == 2:
                 try:
@@ -511,8 +527,7 @@ class ProtosMaker:
             return int(header.seqId), f'LivePush.{msg_type}', {'message_type': msg_type, 'payload': base64.standard_b64encode(msg_payload).decode()}
         proto_cls = ProtosMap.command_rules.get(command)
         if proto_cls is not None:
-            msg = proto_cls()
-            msg.ParseFromString(payload.payloadData)
+            msg = _parse_message(proto_cls, payload.payloadData)
             return int(header.seqId), command, message_to_dict(msg)
         return int(header.seqId), command, base64.standard_b64encode(payload.payloadData).decode()
 

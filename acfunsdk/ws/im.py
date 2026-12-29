@@ -18,9 +18,9 @@ from ._proto import (
     PullOldRequest_pb2, PullOldResponse_pb2, Message_pb2, Image_pb2, Text_pb2,
     ClientConfigGetRequest_pb2,
 )
-from .codec import message_to_dict
+from .codec import _next_client_seq as _next_global_client_seq, message_to_dict
 from .connection import Connection
-from .exceptions import WSClosed, WSRemoteError
+from .exceptions import WSClosed, WSRemoteError, WSTimeoutError
 
 __author__ = 'dolacmeo'
 
@@ -71,6 +71,7 @@ class AcIM:
         self._stop_event = threading.Event()
         self._connecting = False
         self._endpoint_index = 0
+        self._close_generation = 0
         self._closing = False
         self._fatal = False
         self._started = False
@@ -138,24 +139,40 @@ class AcIM:
     def _start(self, timeout: float | None = None):
         if self._started and self._conn is not None and self._conn.is_open:
             return self
+        if self._reconnect_thread is not None and self._reconnect_thread.is_alive():
+            wait_timeout = self.request_timeout if timeout is None else timeout
+            if self._reconnect_thread is not threading.current_thread():
+                self._reconnect_thread.join(wait_timeout)
+            if self._conn is not None and self._conn.is_open:
+                return self
+            raise WSTimeoutError('等待私信重连完成超时')
+        close_generation = self._close_generation
         self._ensure_providers()
         if self.auth_provider is None:
             raise RuntimeError('缺少私信认证信息')
         auth = self.auth_provider.auth()
         if not auth.is_logined:
             raise NotInCar('先登录啊！')
-        self._closing = False
-        self._fatal = False
-        self._started = True
-        self._events = queue.Queue()
-        self._sentinel_sent = False
-        self._stop_event.clear()
-        self._closed_event.clear()
-        self._ready_event.clear()
-        self._ready = False
-        self._connected = False
-        self._connecting = True
-        self._status = 'Connecting'
+        with self._close_lock:
+            if self._close_generation != close_generation:
+                raise WSClosed('WebSocket 已关闭')
+            self._closing = False
+            self._fatal = False
+            self._started = True
+            old_dispatcher = self._dispatcher_thread
+            if old_dispatcher is not None and old_dispatcher.is_alive():
+                self._close_events()
+                if old_dispatcher is not threading.current_thread():
+                    old_dispatcher.join(timeout=1.0)
+            self._events = queue.Queue()
+            self._sentinel_sent = False
+            self._stop_event.clear()
+            self._closed_event.clear()
+            self._ready_event.clear()
+            self._ready = False
+            self._connected = False
+            self._connecting = True
+            self._status = 'Connecting'
         try:
             self._connect_and_register(timeout=timeout)
         except Exception as exc:
@@ -172,6 +189,9 @@ class AcIM:
         return self
 
     def _connect_and_register(self, timeout: float | None = None):
+        self._ready = False
+        self._ready_event.clear()
+        self._sessions = None
         auth = self.auth_provider.auth()
         conn = Connection(auth, role='im', ws_links=self.ws_links, origin=self.origin,
                           request_timeout=self.request_timeout, transport_factory=self.transport_factory,
@@ -328,6 +348,8 @@ class AcIM:
 
     def _handle_connection_close(self):
         self._connected = False
+        self._ready = False
+        self._ready_event.clear()
         if self._connecting:
             return
         if self._closing or self._fatal:
@@ -411,6 +433,7 @@ class AcIM:
         with self._close_lock:
             if self._closing and self._closed_event.is_set():
                 return
+            self._close_generation += 1
             self._closing = True
             self._stop_event.set()
             conn = self._conn
@@ -499,8 +522,7 @@ class AcIM:
         return message_to_dict(msg)
 
     def _next_client_seq(self) -> int:
-        self._client_seq = max(self._client_seq + 1, time.time_ns() // 1000)
-        return self._client_seq
+        return _next_global_client_seq()
 
     def _send_message(self, uid: int, content: bytes, content_type: int):
         req = Message_pb2.Message()

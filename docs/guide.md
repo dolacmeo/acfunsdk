@@ -846,6 +846,7 @@ with Acer() as acer:
 from acfunsdk import Acer
 
 # 私信（需要登录；未登录抛 NotInCar）
+uid = 39088
 with Acer(loading="your_username") as acer:
     with acer.acfun.AcIM() as im:
         sessions = im.get_sessions()

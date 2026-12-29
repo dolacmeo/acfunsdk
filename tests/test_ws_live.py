@@ -208,3 +208,82 @@ def test_live_watch_log_path(tmp_path):
     assert log_file.exists()
     content = log_file.read_text(encoding='utf8')
     assert '日志评论' in content and '\t' in content
+
+def test_live_enter_room_error_raises_remote_error():
+    from acfunsdk.ws.exceptions import WSRemoteError
+    auth = make_auth()
+    server = FakeServer(auth, role='live')
+    server.enter_room_error = 10028
+    room = AcLiveRoom(auth_provider=AuthProvider(auth), room_provider=RoomProvider(make_room()),
+                      gift_provider=GiftProvider(), transport_factory=server.factory,
+                      request_timeout=1.0, auto_reconnect=False)
+    with pytest.raises(WSRemoteError) as exc_info:
+        room.start()
+    assert exc_info.value.code == 10028
+
+
+class FailingTransport:
+    def __init__(self, url, origin):
+        self.url = url
+        self.origin = origin
+
+    def run(self, on_open, on_message, on_error, on_close):
+        on_error(ConnectionError('first host failed'))
+        on_close(1006, 'failed')
+
+    def send(self, data):
+        raise ConnectionError('not connected')
+
+    def close(self):
+        pass
+
+
+def test_live_endpoint_fallback():
+    auth = make_auth()
+    server = FakeServer(auth, role='live')
+    server.heartbeat_interval_ms = 60000
+    calls = []
+
+    def factory(url, origin):
+        calls.append(url)
+        if len(calls) == 1:
+            return FailingTransport(url, origin)
+        return server.factory(url, origin)
+
+    room = AcLiveRoom(auth_provider=AuthProvider(auth), room_provider=RoomProvider(make_room()),
+                      gift_provider=GiftProvider(), transport_factory=factory,
+                      request_timeout=2.0, auto_reconnect=False)
+    room.start()
+    assert len(calls) == 2 and calls[0] != calls[1]
+    assert room.is_open
+    room.close()
+
+
+def test_live_close_wakes_start_waiting_enter_room():
+    import threading
+    auth = make_auth()
+
+    def factory(url, origin):
+        transport = FakeTransport(url, origin, lambda t, data: None)
+        return transport
+
+    from tests.ws_helpers import FakeTransport
+    room = AcLiveRoom(auth_provider=AuthProvider(auth), room_provider=RoomProvider(make_room()),
+                      gift_provider=GiftProvider(), transport_factory=factory,
+                      request_timeout=5.0, auto_reconnect=False)
+    errors = []
+
+    def run():
+        try:
+            room.start(timeout=5.0)
+        except Exception as exc:
+            errors.append(exc)
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    time.sleep(0.05)
+    room.close()
+    thread.join(1.0)
+    assert not thread.is_alive()
+    assert errors
+

@@ -5,7 +5,6 @@ from __future__ import annotations
 # mypy: disable-error-code=attr-defined
 import base64
 import json
-import os
 import threading
 import time
 import zlib
@@ -14,6 +13,7 @@ from Crypto import Random
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad, unpad
 from google.protobuf.json_format import MessageToJson
+from google.protobuf.message import DecodeError
 
 from .auth import RoomSnapshot, WsAuth
 from .exceptions import WSProtocolError, WSRemoteError
@@ -54,6 +54,16 @@ GZIP_LIMIT = 8 * 1024 * 1024
 HEADER_OFFSET = 12
 IV_LENGTH = 16
 FRAME_MAGIC = b'\xab\xcd\x00\x01'
+_CLIENT_SEQ_LOCK = threading.Lock()
+_CLIENT_SEQ = 0
+
+
+def _next_client_seq() -> int:
+    """进程内单调递增的 clientSeqId，避免同毫秒碰撞。"""
+    global _CLIENT_SEQ
+    with _CLIENT_SEQ_LOCK:
+        _CLIENT_SEQ = max(_CLIENT_SEQ + 1, time.time_ns() // 1000)
+        return _CLIENT_SEQ
 
 
 class ProtosMap:
@@ -176,10 +186,13 @@ def decode_frame(raw: bytes, auth: WsAuth, session_key: bytes | None, direction:
     if header_len < 0 or payload_len < 0:
         raise WSProtocolError('帧长度字段为负数')
     total = HEADER_OFFSET + header_len + payload_len
-    if total > len(raw):
-        raise WSProtocolError(f'帧声明长度 {total} 超过实际长度 {len(raw)}')
+    if total != len(raw):
+        raise WSProtocolError(f'帧声明长度 {total} 与实际长度 {len(raw)} 不一致')
     header = PacketHeader_pb2.PacketHeader()
-    header.ParseFromString(raw[HEADER_OFFSET:HEADER_OFFSET + header_len])
+    try:
+        header.ParseFromString(raw[HEADER_OFFSET:HEADER_OFFSET + header_len])
+    except DecodeError as exc:
+        raise WSProtocolError(f'PacketHeader 解析失败: {exc}') from exc
     if int(header.encodingType) == 1:
         raise WSProtocolError('不支持 LZ4 编码的帧')
     frame_payload = raw[HEADER_OFFSET + header_len:total]
@@ -198,7 +211,10 @@ def decode_frame(raw: bytes, auth: WsAuth, session_key: bytes | None, direction:
         raise WSProtocolError(f'decodedPayloadLen 不匹配: {header.decodedPayloadLen} != {len(plain)}')
     cls = DownstreamPayload_pb2.DownstreamPayload if direction == 'downstream' else UpstreamPayload_pb2.UpstreamPayload
     payload = cls()
-    payload.ParseFromString(plain)
+    try:
+        payload.ParseFromString(plain)
+    except DecodeError as exc:
+        raise WSProtocolError(f'{cls.__name__} 解析失败: {exc}') from exc
     return header, payload
 
 
@@ -385,7 +401,7 @@ class ProtosMaker:
         """构造 Message.Send 请求。"""
         payload = Message_pb2.Message()
         now_ms = int(time.time() * 1000)
-        payload.clientSeqId = int(f'{now_ms}{os.getpid() % 100000:05d}')
+        payload.clientSeqId = _next_client_seq()
         payload.timestampMs = now_ms
         payload.fromUser.appId = 13
         payload.fromUser.uid = self.auth.uid

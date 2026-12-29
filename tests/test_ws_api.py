@@ -64,3 +64,29 @@ def test_acer_close_closes_registered_ws_sessions():
     acer._register_ws_session(session)
     acer.close()
     assert closed == [True]
+
+def test_acwebsocket_compat_run_and_close():
+    import base64
+    import threading
+    import time
+    from types import SimpleNamespace
+    from acfunsdk.ws.acws import AcWebSocket
+    from acfunsdk.ws.auth import WsAuth
+    from tests.ws_helpers import FakeServer
+
+    key = base64.standard_b64encode(b'0' * 16).decode('ascii')
+    auth = WsAuth(uid=1, did='web_test', is_logined=False, ssecurity=key, visitor_st='visitor')
+    acer = SimpleNamespace(uid=1, did='web_test', is_logined=False,
+                           tokens={'ssecurity': key, 'visitor_st': 'visitor'})
+    server = FakeServer(auth, role='live')
+    ws = AcWebSocket(acer, transport_factory=server.factory)
+    thread = threading.Thread(target=ws.run, daemon=True)
+    thread.start()
+    deadline = time.time() + 2
+    while time.time() < deadline and not ws.is_register_done:
+        time.sleep(0.01)
+    assert ws.is_register_done
+    ws.close()
+    thread.join(2)
+    assert ws.is_close and not thread.is_alive()
+

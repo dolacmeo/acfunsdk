@@ -357,12 +357,14 @@ class Good:
 - **文档同步**：修改公开行为或 API 时同步更新 `README.md`、`docs/` 与 `CHANGELOG.md`；运行时依赖变更同时更新 `pyproject.toml` 与 `requirements.txt`。
 - **不提交敏感文件**：`.gitignore` 已忽略 `*.cookies`、`.venv`、`dist`、缓存等；不要在测试、示例或文档中写入真实账号凭据。
 - **ruff**：规则集为 `F`、`E9`、`B`，忽略 `E501`；提交前运行与 CI 一致的检查命令。
+- **WS 扩展**：新增 `acfunsdk/ws/` 公共类/方法时，遵循 [ws-style-guide.md](ws-style-guide.md) 的描述式 docstring、`Ac...` 命名、现有异常体系与 `docs/api.md` 表格格式；模块模板见 `docs/templates/ws_module_template.py`。
 
 ### 5.6 测试编写约定
 
 - **离线优先**：新增测试尽量不访问网络。使用 `httpx.MockTransport` 构造 `httpx.Client`，通过 `Acer._from_parts(client, config={})` 得到不发起初始化请求的 `Acer`；必要时用 `monkeypatch` 替换 `AcDetail.loading` 或页面方法；可用 `_NoNetworkClient` 断言不会发请求（参考 `tests/test_offline.py`）。
 - **标记完整**：访问真实网络必须加 `@pytest.mark.integration`；依赖 Cookie 的用例加 `@pytest.mark.requires_cookies`；会执行签到等账号写操作的用例加 `@pytest.mark.writes_account_state`；仅探测 `AcSource` 地址的用例加 `@pytest.mark.source_urls`。
 - **URL 对齐**：新增访客集成用例的 URL 应与 `examples/acer_demo.py`、`tests/demo_urls.py` 保持一致。
+- **WS 离线夹具**：使用 `tests/ws_helpers.py` 的 `FakeTransport`/`FakeServer` 构造假服务端与下行帧；不要依赖真实直播/私信网络。真实直播集成测试用 `ACFUNSDK_TEST_WS_INTEGRATION=1` 显式开启。
 - **本地验收**：提交前至少运行 `uv run pytest -m "not integration"` 与 `uvx --quiet ruff@latest check acfunsdk tests examples --select F,E9,B --no-cache`。
 
 ---

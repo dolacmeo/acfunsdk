@@ -8,6 +8,8 @@ from .auth import RoomSnapshot, WsAuth
 
 __all__ = ('CredentialProvider', 'RoomProvider', 'GiftProvider', 'ImageUploader')
 
+__author__ = 'dolacmeo'
+
 
 class CredentialProvider(Protocol):
     """提供当前 WebSocket 连接所需的凭据快照。"""

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import base64
+import getpass
 import hashlib
+import socket
 
 import filetype
 
@@ -13,12 +15,21 @@ from .exceptions import WSRemoteError
 
 __all__ = ('AcerCredentialAdapter', 'LiveRoomAdapter', 'AcerImageUploader')
 
+__author__ = 'dolacmeo'
+
 
 class AcerCredentialAdapter:
     """把现有 Acer 的登录态转换为 WsAuth 快照。"""
 
-    def __init__(self, acer):
+    def __init__(self, acer, stable_did: bool = False):
         self.acer = acer
+        self.stable_did = stable_did
+
+    @staticmethod
+    def _stable_did() -> str:
+        """生成跨进程稳定的 web_ 设备标识（参考最新 IM 实现）。"""
+        seed = f'{socket.gethostname()}|{getpass.getuser()}'.encode('utf-8')
+        return 'web_' + hashlib.sha256(seed).hexdigest()[:16]
 
     def auth(self) -> WsAuth:
         """读取当前 Acer 的 uid/did/tokens，统一把 uid 转为 int。"""
@@ -30,7 +41,7 @@ class AcerCredentialAdapter:
             uid_int = 0
         return WsAuth(
             uid=uid_int,
-            did=str(getattr(self.acer, 'did', '') or ''),
+            did=self._stable_did() if self.stable_did else str(getattr(self.acer, 'did', '') or ''),
             is_logined=bool(getattr(self.acer, 'is_logined', False)),
             ssecurity=str(tokens.get('ssecurity', '') or ''),
             visitor_st=str(tokens.get('visitor_st', '') or ''),

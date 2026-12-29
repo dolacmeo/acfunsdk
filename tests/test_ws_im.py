@@ -90,6 +90,8 @@ def test_im_start_auto_session_and_methods():
     server.pull_payload = PullOldResponse_pb2.PullOldResponse(messages=[Message_pb2.Message()]).SerializeToString()
     history = im.pull_messages(55, 0, 10)
     assert len(history['messages']) == 1
+    history_old = im.im_pull_message(55, minSeq=0, maxSeq=10, count=10)
+    assert len(history_old['messages']) == 1
     server.message_payload = message_payload('sent')
     sent = im.send_text(55, 'hello')
     assert sent.get('contentType', 0) == 0

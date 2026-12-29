@@ -1,5 +1,7 @@
 # coding=utf-8
 """WebSocket 异常：沿用 acfunsdk 现有异常语义。"""
+from __future__ import annotations
+
 from ..exceptions import AcExploded, TingBuDong
 
 __all__ = (
@@ -9,6 +11,8 @@ __all__ = (
     'WSProtocolError',
     'WSRemoteError',
 )
+
+__author__ = 'dolacmeo'
 
 
 class WSConnectionError(AcExploded):

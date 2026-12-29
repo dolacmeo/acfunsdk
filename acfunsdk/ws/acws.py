@@ -52,6 +52,13 @@ class AcWebSocket:
         try:
             conn.start()
             self.is_register_done = True
+            try:
+                seq, cmd, frame = conn.protos.ClientConfigGet_Request()
+                conn.send_frame(seq, cmd, frame)
+                seq, cmd, frame = conn.protos.KeepAlive_Request()
+                conn.send_frame(seq, cmd, frame)
+            except Exception:
+                pass
             self._closed_event.wait()
         finally:
             self.is_close = True

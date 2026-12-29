@@ -156,7 +156,7 @@ class AcFun:
             raise NotInCar("先登录啊！")
         client = AcIM(
             self.acer,
-            auth_provider=AcerCredentialAdapter(self.acer),
+            auth_provider=AcerCredentialAdapter(self.acer, stable_did=True),
             image_uploader=AcerImageUploader(self.acer),
             **kwargs,
         )

@@ -6,6 +6,8 @@ from dataclasses import dataclass
 
 __all__ = ('WsAuth', 'RoomSnapshot')
 
+__author__ = 'dolacmeo'
+
 
 @dataclass(frozen=True)
 class WsAuth:

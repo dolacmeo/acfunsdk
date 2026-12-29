@@ -84,6 +84,7 @@ class FakeServer:
         self.pull_payload = b''
         self.session_create_payload = b''
         self.register_error = 0
+        self.enter_room_error = 0
         self.push_frames: list[bytes] = []
         self.on_push_ack = None
 
@@ -121,6 +122,15 @@ class FakeServer:
             cmd = ZtLiveCsCmd_pb2.ZtLiveCsCmd()
             cmd.ParseFromString(up.payloadData)
             if cmd.cmdType == 'ZtLiveCsEnterRoom':
+                if self.enter_room_error:
+                    ack_cmd = ZtLiveCsCmd_pb2.ZtLiveCsCmdAck(
+                        cmdAckType='ZtLiveCsEnterRoomAck', errorCode=self.enter_room_error,
+                        errorMsg='enter room denied', payload=b'',
+                    )
+                    transport.push(make_downstream_frame('Global.ZtLiveInteractive.CsCmd',
+                                                         ack_cmd.SerializeToString(), seq_id=seq,
+                                                         key=self.sess_key, key_mode=2, instance_id=7))
+                    return
                 ack = ZtLiveCsEnterRoom_pb2.ZtLiveCsEnterRoomAck()
                 ack.heartbeatIntervalMs = self.heartbeat_interval_ms
                 ack_type = 'ZtLiveCsEnterRoomAck'

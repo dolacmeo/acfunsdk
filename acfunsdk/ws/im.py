@@ -66,6 +66,11 @@ class AcIM:
         self.on_event = on_event
         self._events: queue.Queue = queue.Queue()
         self._sentinel_sent = False
+        self._start_lock = threading.Lock()
+        self._close_lock = threading.RLock()
+        self._stop_event = threading.Event()
+        self._connecting = False
+        self._endpoint_index = 0
         self._closing = False
         self._fatal = False
         self._started = False
@@ -109,7 +114,7 @@ class AcIM:
 
     def _ensure_providers(self):
         if self.auth_provider is None and self.acer is not None:
-            self.auth_provider = AcerCredentialAdapter(self.acer)
+            self.auth_provider = AcerCredentialAdapter(self.acer, stable_did=True)
         if self.image_uploader is None and self.acer is not None:
             self.image_uploader = AcerImageUploader(self.acer)
 
@@ -127,6 +132,10 @@ class AcIM:
 
     def start(self, timeout: float | None = None):
         """启动私信连接并等待 Basic.Register 完成；未登录抛 NotInCar。"""
+        with self._start_lock:
+            return self._start(timeout)
+
+    def _start(self, timeout: float | None = None):
         if self._started and self._conn is not None and self._conn.is_open:
             return self
         self._ensure_providers()
@@ -138,16 +147,25 @@ class AcIM:
         self._closing = False
         self._fatal = False
         self._started = True
+        self._events = queue.Queue()
         self._sentinel_sent = False
+        self._stop_event.clear()
         self._closed_event.clear()
         self._ready_event.clear()
         self._ready = False
         self._connected = False
+        self._connecting = True
         self._status = 'Connecting'
         try:
             self._connect_and_register(timeout=timeout)
-        except Exception:
+        except Exception as exc:
+            if isinstance(exc, WSRemoteError):
+                state = self._classify_error(exc.code or 0)
+                if state in ('LoginRequired', 'Disabled'):
+                    self._fatal = True
+                self._status = state
             self._started = False
+            self._connecting = False
             self.close()
             raise
         self._start_dispatcher()
@@ -156,11 +174,18 @@ class AcIM:
     def _connect_and_register(self, timeout: float | None = None):
         auth = self.auth_provider.auth()
         conn = Connection(auth, role='im', ws_links=self.ws_links, origin=self.origin,
-                          request_timeout=self.request_timeout, transport_factory=self.transport_factory)
+                          request_timeout=self.request_timeout, transport_factory=self.transport_factory,
+                          start_index=self._endpoint_index)
         conn.set_on_downstream(self._handle_downstream)
         conn.set_on_close(self._handle_connection_close)
         self._conn = conn
+        self._connecting = True
         conn.start(timeout=timeout)
+        self._endpoint_index = conn._attempt
+        if self._closing:
+            conn.close()
+            raise WSClosed('WebSocket 已关闭')
+        self._connecting = False
         self._connected = True
         self._status = 'Registered'
         self._session_list_retried = False
@@ -201,18 +226,28 @@ class AcIM:
                 logger.exception('私信事件回调异常')
 
     def _handle_downstream(self, header, payload):
+        self._dispatch_downstream(header, payload)
+        self.reader(int(getattr(header, 'seqId', 0) or 0), getattr(payload, 'command', ''), payload)
+
+    def reader(self, seq_id: int, command, result):
+        """兼容旧接口：收到下行消息后调用，默认不处理。"""
+        pass
+
+    def _dispatch_downstream(self, header, payload):
         command = getattr(payload, 'command', '')
         seq_id = int(getattr(header, 'seqId', 0) or 0)
         error_code = int(getattr(payload, 'errorCode', 0) or 0)
         if error_code:
             state = self._classify_error(error_code)
-            if state in ('LoginRequired', 'Disabled'):
+            fatal = state in ('LoginRequired', 'Disabled')
+            if fatal:
                 self._fatal = True
-                self._close_events()
             self._set_status(state, getattr(payload, 'errorMsg', '') or '', error_code)
             self._emit(IMEvent(command='error', seq_id=seq_id,
                                payload={'errorCode': error_code, 'errorMsg': getattr(payload, 'errorMsg', '')},
                                raw_data=message_to_dict(payload)))
+            if fatal:
+                self.close()
             return
         if command == 'Message.Session':
             msg = SessionListResponse_pb2.SessionListResponse()
@@ -258,7 +293,13 @@ class AcIM:
         if content_type == 100:
             return
         data = message_to_dict(msg)
-        payload = {'contentType': content_type, 'message': data}
+        from_uid = int(getattr(msg.fromUser, 'uid', 0) or 0)
+        to_uid = int(getattr(msg.toUser, 'uid', 0) or 0)
+        my_uid = self.auth_provider.auth().uid if self.auth_provider is not None else 0
+        payload = {
+            'contentType': content_type, 'message': data,
+            'sessionUid': str(to_uid if from_uid == my_uid else from_uid),
+        }
         try:
             if content_type == 0:
                 text = Text_pb2.Text()
@@ -287,13 +328,18 @@ class AcIM:
 
     def _handle_connection_close(self):
         self._connected = False
+        if self._connecting:
+            return
         if self._closing or self._fatal:
+            self._closed_event.set()
             return
         if self.auto_reconnect:
             self._trigger_reconnect()
         else:
             self._set_status('Stopped')
+            self._closing = True
             self._close_events()
+            self._closed_event.set()
 
     def _trigger_reconnect(self):
         if self._closing or self._fatal or not self.auto_reconnect:
@@ -308,7 +354,7 @@ class AcIM:
             if self._closing or self._fatal:
                 return
             delay = self.reconnect_delay * (2 ** attempt)
-            if self._closed_event.wait(delay):
+            if self._stop_event.wait(delay) or self._closing or self._fatal:
                 return
             self._set_status('Reconnecting', f'attempt {attempt + 1} after {delay:g}s')
             try:
@@ -317,15 +363,24 @@ class AcIM:
                     old.set_on_close(None)
                     old.close()
                 self._connect_and_register(timeout=self.request_timeout)
+                if self._closing:
+                    old = self._conn
+                    if old is not None:
+                        old.set_on_close(None)
+                        old.close()
+                    return
                 self._start_dispatcher()
                 self._set_status('Registered')
                 return
             except Exception as exc:
                 self._connected = False
+                self._connecting = False
                 logger.debug('IM 重连失败: %s', exc)
         if not self._closing and not self._fatal:
             self._set_status('Failed', 'reconnect attempts exhausted')
+            self._closing = True
             self._close_events()
+            self._closed_event.set()
 
     def events(self):
         """逐条产出私信推送/事件；关闭或进入终态时正常结束。"""
@@ -353,30 +408,32 @@ class AcIM:
 
     def close(self):
         """关闭私信会话，尽力发送 Unregister 并释放连接。"""
-        if self._closing:
-            return
-        self._closing = True
-        conn = self._conn
-        if conn is not None and conn.is_open:
-            try:
-                seq, cmd, frame = conn.protos.Unregister_Request()
-                conn.send_frame(seq, cmd, frame)
-            except Exception:
-                pass
-        self._close_events()
-        if conn is not None:
-            conn.set_on_close(None)
-            conn.close()
-        if self._dispatcher_thread is not None and self._dispatcher_thread.is_alive() and self._dispatcher_thread is not threading.current_thread():
-            self._dispatcher_thread.join(timeout=1.0)
-        self._started = False
-        self._connected = False
-        self._ready = False
-        self._closed_event.set()
+        with self._close_lock:
+            if self._closing and self._closed_event.is_set():
+                return
+            self._closing = True
+            self._stop_event.set()
+            conn = self._conn
+            if conn is not None and conn.is_open:
+                try:
+                    seq, cmd, frame = conn.protos.Unregister_Request()
+                    conn.send_frame(seq, cmd, frame)
+                except Exception:
+                    pass
+            self._close_events()
+            if conn is not None:
+                conn.set_on_close(None)
+                conn.close()
+            for thread in (self._dispatcher_thread, self._reconnect_thread):
+                if thread is not None and thread.is_alive() and thread is not threading.current_thread():
+                    thread.join(timeout=1.5)
+            self._started = False
+            self._connected = False
+            self._ready = False
+            self._closed_event.set()
 
     def _request(self, command: str, payload, expected: list[str] | tuple[str, ...] | None = None):
-        if not self._started:
-            self.start()
+        self.start()
         conn = self._conn
         if conn is None:
             raise WSClosed('私信连接未启动')
@@ -384,8 +441,7 @@ class AcIM:
 
     def get_sessions(self):
         """获取私信会话列表；未连接时自动注册并拉取。"""
-        if not self._started:
-            self.start()
+        self.start()
         req = SessionListRequest_pb2.SessionListRequest()
         req.categoryId = 0
         resp = self._request('Message.Session', req, ('Message.Session',))
@@ -393,6 +449,8 @@ class AcIM:
         msg.ParseFromString(resp.payloadData)
         data = message_to_dict(msg)
         self._sessions = data
+        self._ready = True
+        self._ready_event.set()
         if not msg.sessions:
             req2 = SessionListRequest_pb2.SessionListRequest()
             req2.categoryId = 0
@@ -402,6 +460,7 @@ class AcIM:
             msg2.ParseFromString(resp2.payloadData)
             data = message_to_dict(msg2)
             self._sessions = data
+        self._set_status('Ready', f"{len(data.get('sessions', []))} conversation(s)")
         return data
 
     def open_session(self, uid: int):
@@ -483,11 +542,14 @@ class AcIM:
         image.contentLength = len(image_data)
         return self._send_message(uid, image.SerializeToString(), 1)
 
+    def im_pull_message(self, uid: int, minSeq: int, maxSeq: int, count: int = 10):
+        """按目标用户拉取历史私信（旧版参数名兼容）。"""
+        return self.pull_messages(uid, minSeq, maxSeq, count)
+
     # 旧版 AcIM 方法名保留为兼容别名
     im_get_sessions = get_sessions
     im_session_start = open_session
     im_session_close = close_session
-    im_pull_message = pull_messages
     im_send = send_text
     im_send_image = send_image
 

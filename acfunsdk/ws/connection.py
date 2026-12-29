@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from typing import Any, Callable
 
 import websocket
@@ -63,7 +64,7 @@ class Connection:
 
     def __init__(self, auth: WsAuth, *, role: str = 'live', ws_links: list[str] | tuple[str, ...] | None = None,
                  origin: str | None = None, request_timeout: float = 10.0,
-                 transport_factory: Callable[[str, str], object] | None = None):
+                 transport_factory: Callable[[str, str], object] | None = None, start_index: int = 0):
         self.auth = auth
         self.role = role
         self.ws_links = list(ws_links or getattr(AcSource, 'websocket_links', []))
@@ -84,7 +85,7 @@ class Connection:
         self._closing = False
         self._connect_error: Exception | None = None
         self._close_notified = False
-        self._attempt = 0
+        self._attempt = int(start_index)
 
     @property
     def is_open(self) -> bool:
@@ -102,27 +103,48 @@ class Connection:
     def start(self, timeout: float | None = None):
         """启动连接并等待 Basic.Register 完成；失败抛出 WS 异常。"""
         with self._lock:
-            if self._thread is not None and self._thread.is_alive():
+            if self._thread is not None and self._thread.is_alive() and self.is_open:
                 return self
-            self._registered.clear()
-            self._closed.clear()
-            self._closing = False
-            self._close_notified = False
-            self._connect_error = None
-            url = self.ws_links[self._attempt % len(self.ws_links)]
-            self._attempt += 1
-            self._transport = self.transport_factory(url, self.origin)
-            self._thread = threading.Thread(target=self._run_transport, name='acfunsdk-ws', daemon=True)
-            self._thread.start()
-        wait_timeout = self.request_timeout if timeout is None else timeout
-        if not self._registered.wait(wait_timeout):
-            self.close()
-            raise WSTimeoutError('等待 WebSocket 注册响应超时')
-        if self._connect_error is not None:
-            err = self._connect_error
-            self.close()
-            raise err
-        return self
+        total = self.request_timeout if timeout is None else timeout
+        deadline = time.monotonic() + total
+        saved_on_close = self.on_close
+        self.on_close = None
+        last_error: Exception | None = None
+        try:
+            for _ in range(len(self.ws_links)):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    last_error = last_error or WSTimeoutError('等待 WebSocket 注册响应超时')
+                    break
+                with self._lock:
+                    if self._closing:
+                        raise WSClosed('WebSocket 已关闭')
+                    self._registered.clear()
+                    self._closed.clear()
+                    self._closing = False
+                    self._close_notified = False
+                    self._connect_error = None
+                    url = self.ws_links[self._attempt % len(self.ws_links)]
+                    self._attempt += 1
+                    try:
+                        self._transport = self.transport_factory(url, self.origin)
+                    except Exception as exc:
+                        last_error = WSConnectionError(f'创建 WebSocket 传输失败: {exc}')
+                        continue
+                    self._thread = threading.Thread(target=self._run_transport, name='acfunsdk-ws', daemon=True)
+                    self._thread.start()
+                if self._registered.wait(remaining):
+                    if self._connect_error is None:
+                        return self
+                    last_error = self._connect_error
+                else:
+                    last_error = WSTimeoutError('等待 WebSocket 注册响应超时')
+                self._abort_attempt()
+            if last_error is None:
+                last_error = WSConnectionError('WebSocket 连接失败')
+            raise last_error
+        finally:
+            self.on_close = saved_on_close
 
     def _run_transport(self):
         try:
@@ -174,7 +196,11 @@ class Connection:
             self._registered.set()
             return
         with self._lock:
-            pending = self._pending.pop(seq_id, None)
+            pending = self._pending.get(seq_id)
+            if pending is not None and pending['commands'] and command not in pending['commands']:
+                pending = None
+            elif pending is not None:
+                self._pending.pop(seq_id, None)
         if pending is not None:
             if error_code:
                 pending['error'] = WSRemoteError(getattr(payload, 'errorMsg', '') or f'error {error_code}',
@@ -206,6 +232,10 @@ class Connection:
     def _mark_closed(self):
         with self._lock:
             self._closed.set()
+            if not self._registered.is_set():
+                if self._connect_error is None:
+                    self._connect_error = WSClosed('WebSocket 已关闭')
+                self._registered.set()
             notify = not self._close_notified
             self._close_notified = True
         self._fail_pending(WSClosed('WebSocket 已关闭'))
@@ -272,6 +302,19 @@ class Connection:
         if pending['error'] is not None:
             raise pending['error']
         return pending['result']
+
+    def _abort_attempt(self):
+        """结束一次失败的连接尝试，不改变 _closing 的外部关闭语义。"""
+        transport = self._transport
+        if transport is not None:
+            try:
+                transport.close()
+            except Exception:
+                pass
+        thread = self._thread
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=2.0)
+        self._mark_closed()
 
     def close(self):
         """关闭连接并唤醒所有等待中的请求。"""

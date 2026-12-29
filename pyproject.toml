@@ -99,8 +99,10 @@ ignore = ["E501"]
 exclude = [
     "acfunsdk/app",
     "acfunsdk/src",
-    "protos",
 ]
 
 [tool.hatch.build.targets.wheel]
 packages = ["acfunsdk"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"THIRD_PARTY_NOTICES.md" = "acfunsdk/THIRD_PARTY_NOTICES.md"

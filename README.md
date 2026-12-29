@@ -689,10 +689,10 @@ docs/                  # 使用、API 与开发文档
 + [`beautifulsoup4`](https://pypi.org/project/beautifulsoup4/)`>=4.15.0`
 + [`packaging`](https://pypi.org/project/packaging/)`>=26.4`
 + [`brotli`](https://pypi.org/project/brotli/)`>=1.2.1`
- [`websocket-client`](https://pypi.org/project/websocket-client/)`>=1.9`
- [`pycryptodome`](https://pypi.org/project/pycryptodome/)`>=4.0`
- [`protobuf`](https://pypi.org/project/protobuf/)`>=7.37,<8`
- [`filetype`](https://pypi.org/project/filetype/)`>=1.2`
++ [`websocket-client`](https://pypi.org/project/websocket-client/)`>=1.9`
++ [`pycryptodome`](https://pypi.org/project/pycryptodome/)`>=4.0`
++ [`protobuf`](https://pypi.org/project/protobuf/)`>=7.37,<8`
++ [`filetype`](https://pypi.org/project/filetype/)`>=1.2`
 
 </details>
 

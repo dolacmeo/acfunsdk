@@ -21,7 +21,7 @@ from ._proto import (
 )
 from .codec import GZIP_LIMIT, ProtosMap, message_to_dict, parse_signal_payload
 from .connection import Connection
-from .exceptions import WSProtocolError, WSTimeoutError
+from .exceptions import WSClosed, WSProtocolError, WSRemoteError, WSTimeoutError
 from .reader import AcLiveReader
 
 __author__ = 'dolacmeo'
@@ -106,6 +106,13 @@ class AcLiveRoom:
         self._ticket_invalid_count = 0
         self._heartbeat_stop = threading.Event()
         self._heartbeat_generation = 0
+        self._start_lock = threading.Lock()
+        self._close_lock = threading.RLock()
+        self._stop_event = threading.Event()
+        self._connecting = False
+        self._endpoint_index = 0
+        self._ticket_refresh_count = 0
+        self._last_backpressure = 0.0
         self._heartbeat_thread: threading.Thread | None = None
         self._heartbeat_interval = 10.0
         self._heartbeat_seq = 0
@@ -157,6 +164,10 @@ class AcLiveRoom:
 
     def start(self, timeout: float | None = None):
         """启动直播会话并等待 EnterRoomAck；未开播/无票/连接失败抛异常。"""
+        with self._start_lock:
+            return self._start(timeout)
+
+    def _start(self, timeout: float | None = None):
         if self._started and self._conn is not None and self._conn.is_open:
             return self
         self._ensure_providers()
@@ -174,13 +185,17 @@ class AcLiveRoom:
         self._room = room
         self._ticket_index = 0
         self._ticket_invalid_count = 0
+        self._ticket_refresh_count = 0
         self._closing = False
         self._terminal = False
         self._started = True
+        self._events = queue.Queue()
         self._sentinel_sent = False
+        self._stop_event.clear()
         self._closed_event.clear()
         self._entered_event.clear()
         self._heartbeat_stop.clear()
+        self._connecting = True
         self._is_open = False
         self._connected = False
         self._connect_error = None
@@ -188,6 +203,7 @@ class AcLiveRoom:
             self._connect_and_enter(timeout=timeout)
         except Exception:
             self._started = False
+            self._connecting = False
             self.close()
             raise
         self._start_dispatcher()
@@ -198,13 +214,19 @@ class AcLiveRoom:
     def _connect_and_enter(self, timeout: float | None = None, reconnect_count: int = 0, last_error_code: int = 0):
         auth = self.auth_provider.auth()
         conn = Connection(auth, role='live', ws_links=self.ws_links, origin=self.origin,
-                          request_timeout=self.request_timeout, transport_factory=self.transport_factory)
+                          request_timeout=self.request_timeout, transport_factory=self.transport_factory,
+                          start_index=self._endpoint_index)
         conn.set_on_downstream(self._handle_downstream)
         conn.set_on_close(self._handle_connection_close)
         self._conn = conn
         self._entered_event.clear()
         self._connect_error = None
+        self._connecting = True
         conn.start(timeout=timeout)
+        self._endpoint_index = conn._attempt
+        if self._closing:
+            conn.close()
+            raise WSClosed('WebSocket 已关闭')
         self._connected = True
         seq, cmd, frame = conn.protos.KeepAlive_Request()
         conn.send_frame(seq, cmd, frame)
@@ -219,6 +241,10 @@ class AcLiveRoom:
             raise WSTimeoutError('等待 EnterRoomAck 超时')
         if self._connect_error is not None:
             raise self._connect_error
+        if self._closing:
+            conn.close()
+            raise WSClosed('WebSocket 已关闭')
+        self._connecting = False
         self._is_open = True
 
     def _start_dispatcher(self):
@@ -281,6 +307,14 @@ class AcLiveRoom:
             return
         if int(cmd_ack.errorCode):
             self._last_error_code = int(cmd_ack.errorCode)
+            error = WSRemoteError(
+                cmd_ack.errorMsg or f'CsCmd error {int(cmd_ack.errorCode)}',
+                code=int(cmd_ack.errorCode), command='Global.ZtLiveInteractive.CsCmd',
+                seq_id=int(getattr(header, 'seqId', 0) or 0),
+            )
+            if not self._entered_event.is_set():
+                self._connect_error = error
+                self._entered_event.set()
             self._emit(LiveEvent(kind='error', signal=cmd_ack.cmdAckType or 'CsCmdAck',
                                  payload={'errorCode': int(cmd_ack.errorCode), 'errorMsg': cmd_ack.errorMsg},
                                  raw_data=message_to_dict(cmd_ack)))
@@ -293,6 +327,7 @@ class AcLiveRoom:
             self._heartbeat_interval = interval_ms / 1000.0 if interval_ms > 0 else 10.0
             self._last_heartbeat_ack = time.monotonic()
             self._ticket_invalid_count = 0
+            self._ticket_refresh_count = 0
             self._is_open = True
             self._entered_event.set()
             self._start_heartbeat()
@@ -384,12 +419,23 @@ class AcLiveRoom:
         if self._room is None or self.room_provider is None:
             return
         if self._ticket_invalid_count >= max(1, len(self._room.tickets)):
+            if self._ticket_refresh_count >= 2:
+                self._emit(LiveEvent(kind='error', signal='ticket_refresh', payload={'error': 'ticket refresh exhausted'}))
+                self._terminal = True
+                self.close()
+                return
+            self._ticket_refresh_count += 1
             try:
                 self._room = self.room_provider.refresh()
                 self._ticket_index = 0
                 self._ticket_invalid_count = 0
             except Exception as exc:
                 self._emit(LiveEvent(kind='error', signal='ticket_refresh', payload={'error': str(exc)}))
+                self._terminal = True
+                self.close()
+                return
+            if self._room is None or not self._room.is_open or not self._room.tickets:
+                self._emit(LiveEvent(kind='error', signal='ticket_refresh', payload={'error': '直播已结束或没有可用票'}))
                 self._terminal = True
                 self.close()
                 return
@@ -445,14 +491,21 @@ class AcLiveRoom:
         self._connected = False
         self._is_open = False
         self._heartbeat_stop.set()
+        if self._connecting:
+            if self._connect_error is None:
+                self._connect_error = WSClosed('WebSocket 已关闭')
+            self._entered_event.set()
+            return
         if self._closing or self._terminal:
             return
         if self.auto_reconnect:
             self._trigger_reconnect('connection closed')
         else:
             self._terminal = True
+            self._closing = True
             self._emit(LiveEvent(kind='status', signal='closed', payload={}))
             self._close_events()
+            self._closed_event.set()
 
     def _trigger_reconnect(self, reason: str = ''):
         if self._closing or self._terminal or not self.auto_reconnect:
@@ -468,13 +521,17 @@ class AcLiveRoom:
         while not self._closing and not self._terminal:
             if self.max_reconnect_attempts and attempt >= self.max_reconnect_attempts:
                 self._terminal = True
+                self._closing = True
                 self._emit(LiveEvent(kind='error', signal='reconnect', payload={'error': 'reconnect attempts exhausted'}))
                 self._close_events()
+                self._closed_event.set()
                 return
             delay = min(self.reconnect_delay * (2 ** attempt), 30.0)
-            if self._closed_event.wait(delay):
+            if self._stop_event.wait(delay) or self._closing:
                 return
             attempt += 1
+            if self._closing or self._terminal:
+                return
             self._emit(LiveEvent(kind='status', signal='reconnecting', payload={'attempt': attempt, 'reason': reason}))
             try:
                 old = self._conn
@@ -491,6 +548,12 @@ class AcLiveRoom:
                     raise RuntimeError('直播已结束或没有可用票')
                 self._connect_and_enter(timeout=self.request_timeout, reconnect_count=attempt,
                                         last_error_code=self._last_error_code)
+                if self._closing:
+                    old = self._conn
+                    if old is not None:
+                        old.set_on_close(None)
+                        old.close()
+                    return
                 self._start_dispatcher()
                 self._emit(LiveEvent(kind='status', signal='reconnected', payload={'attempt': attempt}))
                 return
@@ -498,19 +561,20 @@ class AcLiveRoom:
                 self._emit(LiveEvent(kind='status', signal='reconnect_failed', payload={'attempt': attempt, 'error': str(exc)}))
                 self._connected = False
                 self._is_open = False
+                self._connecting = False
 
     def _emit(self, event: LiveEvent):
-        if isinstance(self.filters, dict):
+        if self._closing:
+            return
+        if self.log_path and event.signal == 'CommonActionSignalComment':
+            self._write_log(event)
+        if event.kind not in ('status', 'error') and isinstance(self.filters, dict):
             mtypes = self.filters.get('mtype')
             signals = self.filters.get('signal')
             if mtypes is not None and event.message_type not in mtypes:
                 return
             if signals is not None and event.signal not in signals:
                 return
-        if self.log_path and event.signal == 'CommonActionSignalComment':
-            self._write_log(event)
-        if self._closing:
-            return
         if self.max_queue_size > 0:
             if self._events.qsize() >= self.max_queue_size:
                 try:
@@ -519,9 +583,13 @@ class AcLiveRoom:
                 except queue.Empty:
                     pass
         self._events.put(event)
+        if self.max_queue_size > 0 and self._dropped and time.monotonic() - self._last_backpressure >= 1.0:
+            self._last_backpressure = time.monotonic()
+            if self._events.qsize() < self.max_queue_size:
+                self._events.put(LiveEvent(kind='status', signal='WSBackpressure', payload={'dropped': self._dropped}))
 
     def _write_log(self, event: LiveEvent):
-        if self._log_reader is None:
+        if self._log_reader is None or self._closing:
             return
         try:
             lines = self._log_reader.recv([event]) or self._log_reader.output()
@@ -570,37 +638,43 @@ class AcLiveRoom:
 
     def close(self):
         """关闭直播会话，尽力发送 UserExit/Unregister 并释放连接。"""
-        if self._closing:
-            return
-        self._closing = True
-        self._is_open = False
-        self._heartbeat_stop.set()
-        conn = self._conn
-        if conn is not None and conn.is_open:
-            try:
-                if self._room is not None and self._current_ticket():
-                    seq, cmd, frame = conn.protos.ZtLiveCsUserExit_Request(self._room, self._current_ticket())
+        with self._close_lock:
+            if self._closing and self._closed_event.is_set():
+                return
+            self._closing = True
+            self._is_open = False
+            self._heartbeat_stop.set()
+            self._stop_event.set()
+            if self._connecting:
+                if self._connect_error is None:
+                    self._connect_error = WSClosed('WebSocket 已关闭')
+                self._entered_event.set()
+            conn = self._conn
+            if conn is not None and conn.is_open:
+                try:
+                    if self._room is not None and self._current_ticket():
+                        seq, cmd, frame = conn.protos.ZtLiveCsUserExit_Request(self._room, self._current_ticket())
+                        conn.send_frame(seq, cmd, frame)
+                    seq, cmd, frame = conn.protos.Unregister_Request()
                     conn.send_frame(seq, cmd, frame)
-                seq, cmd, frame = conn.protos.Unregister_Request()
-                conn.send_frame(seq, cmd, frame)
-            except Exception:
-                pass
-        self._close_events()
-        if conn is not None:
-            conn.set_on_close(None)
-            conn.close()
-        for thread in (self._heartbeat_thread, self._dispatcher_thread):
-            if thread is not None and thread.is_alive() and thread is not threading.current_thread():
-                thread.join(timeout=1.0)
-        if self._log_file is not None:
-            try:
-                self._log_file.close()
-            except Exception:
-                pass
-            self._log_file = None
-        self._started = False
-        self._connected = False
-        self._closed_event.set()
+                except Exception:
+                    pass
+            self._close_events()
+            if conn is not None:
+                conn.set_on_close(None)
+                conn.close()
+            for thread in (self._heartbeat_thread, self._dispatcher_thread, self._reconnect_thread):
+                if thread is not None and thread.is_alive() and thread is not threading.current_thread():
+                    thread.join(timeout=1.5)
+            if self._log_file is not None:
+                try:
+                    self._log_file.close()
+                except Exception:
+                    pass
+                self._log_file = None
+            self._started = False
+            self._connected = False
+            self._closed_event.set()
 
     def join(self, timeout: float | None = None):
         """等待会话关闭；timeout 为 None 时一直等待。"""
@@ -646,6 +720,9 @@ class AcLiveScreen(AcLiveRoom):
         self.live_reader = AcLiveReader(gift=gifts if isinstance(gifts, dict) else {},
                                         output_temp=msg_temp, filters=filters)
         self._ensure_providers()
+        register = getattr(self.acer, '_register_ws_session', None)
+        if callable(register):
+            register(self)
         self.start()
         self.join()
         return True
@@ -686,6 +763,9 @@ class AcLiveDanmaku(AcLiveRoom):
             time_tans=False, userid_only=True, type_name=False,
         )
         self._ensure_providers()
+        register = getattr(self.acer, '_register_ws_session', None)
+        if callable(register):
+            register(self)
         self.start()
         self.join()
         return True

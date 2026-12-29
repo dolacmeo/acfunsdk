@@ -67,3 +67,28 @@ def test_message_to_dict_camel_case():
     header, payload = decode_frame(frame, auth, None, 'upstream')
     data = message_to_dict(header)
     assert data['seqId'] == '1'
+
+def test_decode_rejects_trailing_bytes_and_bad_protobuf():
+    auth = make_auth()
+    frame = make_downstream_frame('Basic.KeepAlive', b'', seq_id=3, key=service_key(auth), key_mode=1)
+    with pytest.raises(WSProtocolError):
+        decode_frame(frame + b'JUNK', auth, None, 'downstream')
+    bad = b'\xab\xcd\x00\x01' + (4).to_bytes(4, 'big') + (0).to_bytes(4, 'big') + b'\xff\xff\xff\xff'
+    with pytest.raises(WSProtocolError):
+        decode_frame(bad, auth, None, 'downstream')
+
+
+def test_message_request_client_seq_unique():
+    from acfunsdk.ws._proto import Message_pb2
+    auth = make_auth()
+    maker = ProtosMaker(auth, role='im')
+    maker.session_key = b'1' * 16
+    seq1, cmd1, frame1 = maker.MessageContent_Request(55, 'a')
+    seq2, cmd2, frame2 = maker.MessageContent_Request(55, 'b')
+    _, up1 = decode_frame(frame1, auth, maker.session_key, 'upstream')
+    _, up2 = decode_frame(frame2, auth, maker.session_key, 'upstream')
+    m1, m2 = Message_pb2.Message(), Message_pb2.Message()
+    m1.ParseFromString(up1.payloadData)
+    m2.ParseFromString(up2.payloadData)
+    assert m1.clientSeqId != m2.clientSeqId
+

@@ -56,6 +56,7 @@ acfunsdk 是 **非官方的 [AcFun弹幕视频网][acfun.cn]** Python 库，用�
 - [异步](#异步)
   - [Acer.get_async](#acerget_async)
   - [AsyncAcer](#asyncacer)
+- [WebSocket（直播事件与私信）](#websocket直播事件与私信)
 - [异常](#异常)
 - [测试](#测试)
   - [AcSource 地址探测](#acsource-地址探测)
@@ -502,6 +503,49 @@ asyncio.run(main())
 - 仅覆盖 `get`、`video`、`comment`、`danmaku` 四条热路径；`aa.acfun` 属性返回同步的 `AcFun` 工厂（经同步 facade）。
 - 可通过 `async with` 或 `await aa.close()` 释放连接。
 
+## WebSocket（直播事件与私信）
+
+WebSocket 能力已内置在 `acfunsdk` 中，不需要安装或导入 `acfunsdk-ws`。WS 代码集中在独立的 `acfunsdk.ws` 子包中，HTTP 核心不会在顶层导入它；`import acfunsdk` 也不会加载 protobuf / websocket-client。
+
+### 直播事件流
+
+```python
+from acfunsdk import Acer
+
+with Acer() as acer:
+    live = acer.acfun.AcLiveUp(378269)
+    with live.watch() as room:
+        for event in room.events():
+            if event.signal == "CommonActionSignalComment":
+                print(event.payload["content"])
+```
+
+- `AcLiveUp.watch(...)` 返回 `AcLiveRoom`，`with` 进入时启动并等待 EnterRoomAck；也可以手动 `room.start()` / `room.close()`。
+- `AcLiveRoom.events()` 逐条产出 `LiveEvent`（`kind` / `signal` / `payload` / `raw_data`）；`on_event=` 与 `events()` 二选一。
+- `watch(log_path=目录)` 只把评论追加写入 `{uid}_{createTime}.log`；`AcLiveScreen` / `AcLiveDanmaku` 保留旧版打印/落盘入口。
+- 直播发送弹幕、点赞、送礼仍走现有 HTTP 方法，不经过 WS。
+
+### 私信
+
+```python
+from acfunsdk import Acer
+
+with Acer(loading="username") as acer:
+    with acer.acfun.AcIM() as im:
+        sessions = im.get_sessions()
+        for event in im.events():
+            if event.command == "Push.Message":
+                print(event.payload)
+```
+
+- `acer.acfun.AcIM()` 需要登录态；旧方法名 `im_get_sessions` / `im_session_start` / `im_session_close` / `im_pull_message` / `im_send` / `im_send_image` 保留为兼容别名。
+- 新增 `get_sessions` / `open_session` / `close_session` / `pull_messages` / `send_text` / `send_image`；返回解析后的 dict（原始响应字段为 camelCase，int64 为字符串）。
+- `AcIM.events()` 产出 `IMEvent`；未知 contentType 与未处理推送也会作为事件暴露，不静默丢弃。
+
+底层能力可从 `acfunsdk.ws` 导入：`AcLiveRoom`、`AcLiveScreen`、`AcLiveDanmaku`、`AcLiveReader`、`AcIM`、`AcWebSocket`、`ProtosMaker`、`LiveEvent`、`IMEvent` 及 WS 异常。
+
+> 说明：`AsyncAcer` 暂未提供 WS 入口；旧 `acfunsdk-ws` 已合并，只保留过渡兼容层。
+
 ## 异常
 
 异常定义在 `acfunsdk.exceptions`：
@@ -622,13 +666,14 @@ docs/                  # 使用、API 与开发文档
 - **依赖页面内嵌 JSON**：内容解析依赖页面内嵌的 JSON（如 `__INITIAL_STATE__`、`__schema__` 等）及接口返回结构，站点改版或接口调整可能导致解析失败（通常抛出 `TingBuDong` 或返回 `None`）。
 - **登录态测试需要 Cookie**：涉及登录态的测试需设置 `ACFUNSDK_TEST_LOADING` 并提供对应的 `<用户名>.cookies` 文件（可用 `ACFUNSDK_TEST_COOKIE_DIR` 指定目录）；未配置或 Cookie 过期时相关用例会被跳过。
 - **账号模块需登录**：`acer.message`、`acer.fansclub`、`acer.moment`、`acer.follow`、`acer.favourite`、`acer.album`、`acer.contribute`、`acer.danmaku`、`acer.bananamall` 仅在登录后初始化，访客状态下为 `None`；`BananaMall.my_orders()` 当前会抛出 `PermissionError`（接口未知）。
+- **WebSocket**：WS 为同步/后台线程模型，`AsyncAcer` 暂不提供 WS 入口；直播事件流只读，发送弹幕/点赞/送礼继续走 HTTP；`import acfunsdk` 不加载 WS 依赖。
 - **非官方库**：接口与页面结构可能随时变更，请控制请求频率，避免对站点造成压力。
 
 - - -
 
 ## 相关组件
 
-- [x] [`acfunsdk-ws`](https://github.com/dolaCmeo/acfunsdk-ws) 为 `acfunsdk` 提供 websocket 支持
+- [x] [`acfunsdk-ws`](https://github.com/dolaCmeo/acfunsdk-ws) 已合并进 `acfunsdk`（0.10.0），旧包仅保留过渡兼容层
 - [x] [`acsaver`](https://github.com/dolaCmeo/acsaver) 为 `acfunsdk` 提供内容保存下载功能（安装 `acsaver>=0.1.3` 并在 `Acer` 中设置 `acsaver_path` 后，可通过 `acer.acsaver` 与内容/直播页面对象 `save_all()` 使用）
 - [ ] [`acfunsdk-cli`](https://github.com/dolaCmeo/acfunsdk-cli) 为 `acfunsdk` 提供命令行支持，TUI
 
@@ -644,6 +689,10 @@ docs/                  # 使用、API 与开发文档
 + [`beautifulsoup4`](https://pypi.org/project/beautifulsoup4/)`>=4.15.0`
 + [`packaging`](https://pypi.org/project/packaging/)`>=26.4`
 + [`brotli`](https://pypi.org/project/brotli/)`>=1.2.1`
+ [`websocket-client`](https://pypi.org/project/websocket-client/)`>=1.9`
+ [`pycryptodome`](https://pypi.org/project/pycryptodome/)`>=4.0`
+ [`protobuf`](https://pypi.org/project/protobuf/)`>=7.37,<8`
+ [`filetype`](https://pypi.org/project/filetype/)`>=1.2`
 
 </details>
 

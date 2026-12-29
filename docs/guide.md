@@ -1,6 +1,6 @@
 # acfunsdk 使用指南
 
-> 适用版本：`0.9.9` · 要求 Python >= 3.10（支持至 3.14） · **非官方库**，接口与页面结构可能随 AcFun 改版而变化。
+ > 适用版本：`0.10.0` · 要求 Python >= 3.10（支持至 3.14） · **非官方库**，接口与页面结构可能随 AcFun 改版而变化。
 
 本指南面向第一次使用 acfunsdk 的开发者，按「安装 → 快速开始 → 初始化与登录 → URL 路由 → 内容对象 → 异步 → 异常 → 常见问题」的顺序介绍常用功能。更完整的签名与返回值说明见 [api.md](api.md)，开发与测试说明见 [development.md](development.md)。
 
@@ -823,6 +823,44 @@ with Acer() as acer:
 | `AcLab` | `subjects`、`history`、`screen_room` | 实验室页面；构造时自动加载 |
 | `AcScreeningRoom` | `raw_data`、`get_video(key, num)` | 放映厅片单；`get_video()` 返回 `VideoItem` |
 | `AcLink` / `AcImage` | `url`、`title` / `src`、`name`、`url`、`container()` | `get()` 对普通站内链接与图片的封装；`container()` 再次路由到内容对象 |
+
+### 5.21 WebSocket：直播事件与私信
+
+WS 能力已内置，默认安装即可使用；WS 代码在独立的 `acfunsdk.ws` 子包中，`import acfunsdk` 不会加载它。
+
+```python
+from acfunsdk import Acer
+
+# 直播事件流（访客即可）
+with Acer() as acer:
+    live = acer.acfun.AcLiveUp(378269)
+    with live.watch() as room:
+        for event in room.events():
+            if event.signal == "CommonActionSignalComment":
+                print(event.payload["content"])
+```
+
+`AcLiveUp.watch()` 返回 `AcLiveRoom`；`with` 进入时启动并等待 EnterRoomAck，退出时自动关闭。也可以手动 `room.start()` / `room.close()`；`room.connected` / `room.is_open` 表示连接/进房状态。`room.events()` 逐条产出 `LiveEvent`（`kind`、`signal`、`payload`、`raw_data`、`received_at`）。
+
+```python
+from acfunsdk import Acer
+
+# 私信（需要登录；未登录抛 NotInCar）
+with Acer(loading="your_username") as acer:
+    with acer.acfun.AcIM() as im:
+        sessions = im.get_sessions()
+        history = im.pull_messages(uid, 0, 0, count=10)
+        sent = im.send_text(uid, "你好")
+        for event in im.events():
+            if event.command == "Push.Message":
+                print(event.payload.get("text"))
+```
+
+`AcIM` 的旧方法名 `im_get_sessions` / `im_session_start` / `im_session_close` / `im_pull_message` / `im_send` / `im_send_image` 仍然可用；新代码推荐使用 `get_sessions` / `open_session` / `close_session` / `pull_messages` / `send_text` / `send_image`。
+
+可选参数与旧版入口：`watch(on_event=...)` 与 `events()` 二选一；`watch(log_path=目录)` 只把评论写入 `{uid}_{createTime}.log`；`acfunsdk.ws.AcLiveScreen` / `AcLiveDanmaku` 保留旧版打印/落盘入口；`acfunsdk.ws.AcLiveReader` 负责旧版文本格式化。
+
+底层能力可从 `acfunsdk.ws` 直接导入：`AcLiveRoom`、`AcLiveScreen`、`AcLiveDanmaku`、`AcLiveReader`、`AcIM`、`AcWebSocket`、`ProtosMaker`、`LiveEvent`、`IMEvent` 及 WS 异常。
 
 ---
 

@@ -322,6 +322,31 @@ class AcLiveUp:
             rate_sleep(self.acer, 1)
         return times <= 0
 
+    def watch(self, *, on_event=None, filters=None, auto_reconnect: bool = True, log_path=None,
+              gift_provider=None, request_timeout: float = 10.0, max_queue_size: int = 0,
+              origin: str | None = None, ws_links: list[str] | None = None):
+        """观看直播：创建 AcLiveRoom 会话，供 with/start 进入直播间接收实时事件。"""
+        from ..ws._adapters import AcerCredentialAdapter, LiveRoomAdapter
+        from ..ws.live import AcLiveRoom
+        if self.live is None:
+            self.loading()
+        if self.live is None or not self.live.is_open:
+            raise RuntimeError("直播未开启")
+        adapter = LiveRoomAdapter(self)
+        room = AcLiveRoom(
+            self.acer, ws_links=ws_links,
+            auth_provider=AcerCredentialAdapter(self.acer),
+            room_provider=adapter,
+            gift_provider=gift_provider or adapter,
+            on_event=on_event, filters=filters, auto_reconnect=auto_reconnect,
+            log_path=log_path, request_timeout=request_timeout, max_queue_size=max_queue_size,
+            origin=origin,
+        )
+        register = getattr(self.acer, '_register_ws_session', None)
+        if callable(register):
+            register(room)
+        return room
+
     def gift_list(self):
         """获取直播间可送礼物字典（键为礼物 ID）。"""
         if self.live is None or self.live.is_open is False:

@@ -246,13 +246,16 @@ class AcSource:
         'task_panel': f"{scheme}://{domains['api_ipv6']}/rest/app/task/taskPanel",
     }
     websocket_links = [
-        # "wss://klink-newproduct-ws1.kwaizt.com",
+        "wss://klink-newproduct-ws1.kuaishouzt.com/",
+        "wss://klink-newproduct-ws2.kuaishouzt.com/",
+        "wss://klink-newproduct-ws3.kuaishouzt.com/",
+    ]
+    websocket_fallback_links = [
         "wss://klink-newproduct-ws2.kwaizt.com",
         "wss://klink-newproduct-ws3.kwaizt.com",
-        # "wss://klink-newproduct-ws1.kuaishouzt.com",
-        "wss://klink-newproduct-ws2.kuaishouzt.com",
-        "wss://klink-newproduct-ws3.kuaishouzt.com",
     ]
+    websocket_origin = "https://live.acfun.cn"
+    websocket_user_agent = "kuaishou 1.9.0.200"
     pagelets_name = {
         "pagelet_header": "顶栏",
         "pagelet_banner": "Banner",

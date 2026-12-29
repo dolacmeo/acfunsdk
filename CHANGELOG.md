@@ -7,6 +7,29 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-30
+
+### Added
+
+- 新增 `acfunsdk.ws` 独立子包，完整整合 `acfunsdk-ws` 的直播 WebSocket 与私信 WebSocket 能力；默认安装即包含，不再需要单独安装 `acfunsdk-ws`。
+- 直播：`AcLiveUp.watch()` 返回 `AcLiveRoom`，支持 `events()` 事件流、`on_event` 回调、评论日志 `log_path`、心跳、重连、ticket 轮换；保留 `AcLiveScreen`、`AcLiveDanmaku`、`AcLiveReader` 旧入口。
+- 私信：`AcFun.AcIM()` 返回 `AcIM`，支持会话列表、创建/关闭会话、历史消息、发送文本/图片、`Push.Message` 与未处理推送事件；旧 `im_*` 方法名保留为兼容别名。
+- 新增 `LiveEvent`、`IMEvent`、`AcWebSocket`、`ProtosMaker` 及 WS 异常；底层帧/AES/Protobuf 编解码与最新 `AcFunDanmaku v3.0.0` 的 493 个 proto 对齐。
+- 新增离线 WS 测试（codec、live、IM、公共入口、风格/懒加载）与 `docs/ws-style-guide.md`、模块模板。
+
+### Changed
+
+- 直播 WebSocket 端点更新为 `ws1/ws2/ws3.kuaishouzt.com`，Origin 为 `https://live.acfun.cn`，User-Agent 为 `kuaishou 1.9.0.200`；关闭 WebSocket 层 ping，改用协议心跳。
+- `AcSource.websocket_links` 同步最新端点；新增 `websocket_origin`、`websocket_user_agent` 常量。
+- `Acer.close()` / `logout()` 会联动关闭由 `AcLiveUp.watch()` / `AcFun.AcIM()` 创建的活跃 WS 会话。
+- 核心依赖新增 `websocket-client`、`pycryptodome`、`protobuf`、`filetype`；开发依赖新增 `grpcio-tools`；CI 构建导入检查扩展到 Python 3.10–3.14。
+
+### Fixed
+
+- 修复旧 WS 实现中访客/字符串 `uid` 未转 `int`、类级共享状态、阻塞心跳、Push Ack 使用新 seqId 等问题。
+- 按最新参考修复 `RegisterResponse` 字段 11 解析、`ImcMessageType` 新值、直播 `uint64/uint32` 字段与 `Push.Sesssion` 等未处理推送。
+- 公开 API 沿用现有 SDK 描述式风格：中文 docstring、`AcExploded`/`TingBuDong`/`NotInCar` 异常语义、`raw_data` 命名与懒加载边界。
+
 ## [0.9.9] - 2026-12-29
 
 ### Fixed

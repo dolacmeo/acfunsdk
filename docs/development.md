@@ -1,6 +1,6 @@
 # acfunsdk 开发与测试指南
 
-> 适用版本：`0.9.9` · 要求 Python >= 3.10（支持至 3.14） · 包管理使用 [uv](https://docs.astral.sh/uv/)。
+> 适用版本：`0.10.0` · 要求 Python >= 3.10（支持至 3.14） · 包管理使用 [uv](https://docs.astral.sh/uv/)。
 
 本文介绍项目结构、本地开发环境、测试分类与运行方式、CI、代码约定、发布流程与已知限制。使用说明见 [guide.md](guide.md)，完整 API 见 [api.md](api.md)。
 
@@ -37,6 +37,14 @@ acfunsdk/
 │   ├── constants.py             # resource_type_map / routes_type_map 等映射
 │   ├── source.py                # AcSource：域名、路由、接口、频道数据等静态配置
 │   ├── app/                     # 移动端 App 相关接口（discover/media/myself/utils，不打包进 wheel）
+│   ├── ws/                      # WebSocket 子包（直播事件流、私信、Reader、协议编解码）
+│   │   ├── __init__.py          # 导出 AcLiveRoom/AcIM/LiveEvent/IMEvent 等
+│   │   ├── live.py              # AcLiveRoom/AcLiveScreen/AcLiveDanmaku
+│   │   ├── im.py                # AcIM/IMEvent
+│   │   ├── reader.py            # AcLiveReader 格式化
+│   │   ├── connection.py        # WebSocket 连接/注册/请求响应
+│   │   ├── codec.py             # 帧/AES/Protobuf
+│   │   └── _proto/              # 由 scripts/gen_ws_protos.py 生成的 pb2
 │   └── page/
 │       ├── __init__.py          # AcFun 对象工厂与 URL 路由（get/resource/各 AcXxx 工厂）
 │       ├── utils.py             # AcDetail、VideoItem、B64s、解析与字符串工具
@@ -57,9 +65,13 @@ acfunsdk/
 │       ├── extra.py             # AcLink、AcImage、AcHelp、AcInfo、AcReport、AcAcademy、AcDownload、AcLab、AcScreeningRoom
 │       ├── message.py           # MyMessage、Message、ReplyMsg、LikeMsg、AtMsg、GiftMsg、NoticeMsg、SystemMsg
 │       └── acer.py              # MyFansClub、MyFollow、MyFavourite、MyAlbum、MyContribute、MyDanmaku、BananaMall
+├── protos/                      # 最新 AcFunDanmaku v3.0.0 的 493 个 .proto 源文件（不进入 wheel）
+├── scripts/gen_ws_protos.py     # 重新生成 acfunsdk/ws/_proto 的脚本
 ├── docs/
 │   ├── guide.md                 # 使用指南
 │   ├── api.md                   # API 参考
+│   ├── ws-style-guide.md        # WS 代码风格与模板
+│   ├── plans/                   # 实施计划与复盘
 │   └── development.md           # 本文
 ├── examples/
 │   └── acer_demo.py             # 示例脚本（会访问真实站点）
@@ -76,10 +88,11 @@ acfunsdk/
     ├── test_index_dom.py        # 首页 pagelet 单元测试 + 可选集成测试
     ├── test_acer_visitor.py     # 访客集成测试（需外网）
     ├── test_acer_authenticated.py # 登录集成测试（需 Cookie，含签到写操作）
+    ├── test_ws_codec.py / test_ws_live.py / test_ws_im.py / test_ws_api.py / test_ws_style.py
     └── test_source_urls.py      # AcSource 地址可达性探测（HTTP + WSS）
 ```
 
-打包说明：`pyproject.toml` 使用 `hatchling` 构建，`[tool.hatch.build.targets.wheel] packages = ["acfunsdk"]`，并通过 `[tool.hatch.build] exclude = ["acfunsdk/app", "acfunsdk/src"]` 将 `acfunsdk/app` 排除在构建产物之外。
+打包说明：`pyproject.toml` 使用 `hatchling` 构建，`[tool.hatch.build.targets.wheel] packages = ["acfunsdk"]`，并通过 `[tool.hatch.build] exclude = ["acfunsdk/app", "acfunsdk/src", "protos"]` 将 `acfunsdk/app` 与 proto 源文件排除在构建产物之外；`acfunsdk/ws/_proto` 生成代码随包发布。
 
 ---
 
@@ -395,7 +408,7 @@ class Good:
 | 伴随包 | 关系 | 约束 |
 | --- | --- | --- |
 | `acsaver` | 可选扩展：内容保存/下载 | 需 `acsaver>=0.1.3`；`base.py` 在导入时用 `packaging.version.Version(importlib.metadata.version("acsaver")) >= Version("0.1.3")` 检测，未安装（`PackageNotFoundError`）时跳过；仅当 `Acer(acsaver_path=...)` 传入**已存在的目录**时才实例化 `AcSaver`，页面对象据此提供 `save_all()` |
-| `acfunsdk-ws` | WebSocket 支持（不在核心包内导入） | 需与核心版本匹配 |
+| `acfunsdk-ws` | 已合并进 `acfunsdk`（0.10.0）；旧包仅保留过渡兼容层 | 过渡层依赖 `acfunsdk>=0.10.0`，不再维护第二套实现 |
 
 - **`<0.10.0` 兼容约束**：在 `0.9.x` 系列中，伴随包（`acsaver`、`acfunsdk-ws`）面向 `acfunsdk<0.10.0` 兼容。因此 0.9.x 的补丁/次版本不得引入破坏性 API 变更；发布 `0.10.0` 前需评估破坏性改动，并同步升级伴随包的版本约束与实现。
 - `acsaver` 集成点：`acfunsdk/base.py`（导入检测与 `AcSaver` 实例化）、`acfunsdk/page/utils.py`（`AcDetail.save_all()`）、`acfunsdk/page/live.py`（`AcLiveUp.save_all()`）。修改这些位置时需同步验证 `acsaver>=0.1.3` 的可用性。
@@ -406,6 +419,7 @@ class Good:
 ## 7. 已知限制
 
 - **同步实现**：`Acer` 及页面对象构造/方法调用会同步发起 HTTP 请求；`get_async()` 通过 `asyncio.to_thread()` 执行同步 `get()`，不阻塞事件循环但底层仍为同步请求。`AsyncAcer` 仅对内容页（视频/文章/合辑/番剧/动态）与 `video`/`comment`/`danmaku` 提供真异步，其余回退线程池，且**仅支持访客初始化**（不支持登录/Cookie）。
+- **WebSocket**：WS 为同步/后台线程模型，`AsyncAcer` 暂不提供 WS 入口；直播事件流只读，发送弹幕/点赞/送礼继续走 HTTP；`import acfunsdk` 不加载 WS 依赖，只有调用 `watch()`/`AcIM()` 等入口时才懒加载 `acfunsdk.ws`。
 - **不支持创作类写操作**：未提供上传视频、投稿、发文章/动态等接口；`MyContribute.post_article()` / `post_video()` 仅为占位。
 - **依赖页面内嵌 JSON 与接口结构**：`videoInfo`、`__INITIAL_STATE__`、`__schema__` 等页面数据或接口字段变化会导致 `TingBuDong` 或返回 `None`；站点改版时需更新解析逻辑。
 - **登录态测试依赖 Cookie**：需 `ACFUNSDK_TEST_LOADING` 与对应的 `<username>.cookies`；未配置或 Cookie 过期时相关用例跳过。Cookie 仅做简单编码（非加密）。

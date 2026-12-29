@@ -3,3 +3,7 @@ lxml>=6.2.1
 beautifulsoup4>=4.15.0
 packaging>=26.4
 brotli>=1.2.1
+websocket-client>=1.9
+pycryptodome>=4.0
+protobuf>=7.37,<8
+filetype>=1.2

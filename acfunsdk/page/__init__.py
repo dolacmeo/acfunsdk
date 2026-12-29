@@ -147,6 +147,24 @@ class AcFun:
         """创建直播间对象 AcLiveUp。"""
         return AcLiveUp(self.acer, uid, data)
 
+    def AcIM(self, **kwargs) -> object:
+        """创建私信 WebSocket 客户端 AcIM（需登录）。"""
+        from ..exceptions import NotInCar
+        from ..ws._adapters import AcerCredentialAdapter, AcerImageUploader
+        from ..ws.im import AcIM
+        if not self.acer.is_logined:
+            raise NotInCar("先登录啊！")
+        client = AcIM(
+            self.acer,
+            auth_provider=AcerCredentialAdapter(self.acer),
+            image_uploader=AcerImageUploader(self.acer),
+            **kwargs,
+        )
+        register = getattr(self.acer, '_register_ws_session', None)
+        if callable(register):
+            register(client)
+        return client
+
     def AcArticle(self, ac_num, data=None) -> object:
         """创建文章对象 AcArticle。"""
         return AcArticle(self.acer, ac_num, data)

@@ -1,6 +1,6 @@
 # acfunsdk API 参考
 
-> 适用版本：`0.9.9` · 要求 Python >= 3.10（支持至 3.14）。本参考以当前仓库源码为准（签名通过 `inspect.signature` 与源码逐项核对）。
+> 适用版本：`0.10.0` · 要求 Python >= 3.10（支持至 3.14）。本参考以当前仓库源码为准（签名通过 `inspect.signature` 与源码逐项核对）。
 
 使用示例与场景说明见 [guide.md](guide.md)，开发、测试与发布流程见 [development.md](development.md)。
 
@@ -37,6 +37,7 @@
 - [acfunsdk.page.extra — 辅助类](#acfunsdkpageextra--辅助类)
 - [acfunsdk.page.message — 消息](#acfunsdkpagemessage--消息)
 - [acfunsdk.page.acer — 账号模块](#acfunsdkpageacer--账号模块)
+- [acfunsdk.ws — WebSocket](#acfunsdkws--websocket)
 - [acfunsdk.exceptions — 异常](#acfunsdkexceptions--异常)
 
 ---
@@ -226,6 +227,7 @@ asyncio.run(main())
 | `AcSearch(keyword: str \| None = None, s_type: str \| None = None)` | `AcSearch` | 搜索 |
 | `AcUp(uid)` | `AcUp` | UP 主 |
 | `AcLiveUp(uid, data=None)` | `AcLiveUp` | 直播间/主播（`data` 可预填） |
+| `AcIM(**kwargs)` | `AcIM` | 私信 WebSocket 客户端（需登录；参数透传给 `AcIM`） |
 | `AcArticle(ac_num, data=None)` | `AcArticle` | 文章（`data` 可预填） |
 | `AcVideo(ac_num, data=None)` | `AcVideo` | 视频（`data` 可预填） |
 | `AcBangumi(aa_num, data=None)` | `AcBangumi` | 番剧（`data` 可预填） |
@@ -586,6 +588,7 @@ AcLiveUp(acer, uid: int | str, data: dict | None = None)
 | `send_gift(gift_id: int, size: int, times: int = 1, max_retry: int = 10)` | `bool` | 送礼；会校验礼物存在、批量数量合法、余额充足；未开播、校验失败或重试耗尽返回 `False`，全部成功返回 `True` |
 | `report_host(code: int, reason: str \| None = None)` | `dict` | **需登录**；举报主播，`code` 须在 `report_data['host']` 码表内，否则抛 `ValueError` |
 | `report_audience(code: int, reason: str \| None = None)` | `dict` | **需登录**；举报观众，`code` 须在 `report_data['audience']` 码表内 |
+| `watch(*, on_event=None, filters=None, auto_reconnect=True, log_path=None, gift_provider=None, request_timeout=10.0, max_queue_size=0, origin=None, ws_links=None)` | `AcLiveRoom` | 创建直播 WS 会话；未开播抛 `RuntimeError`；`with` 进入时启动并等待 EnterRoomAck |
 
 ---
 
@@ -1157,6 +1160,61 @@ BananaMall(acer)
 | `my_items(page: int = 1, size: int = 30)` | `dict` | 我的商品；`result != 0` 抛 `TingBuDong` |
 | `set_item(pid: int, on_off: bool = True)` | `bool` | 上架/下架商品；返回 `result == 0` |
 | `my_orders()` | 不返回 | 当前直接抛 `PermissionError('接口未知：缺少足够样本获取翻页接口请求')` |
+
+---
+
+## acfunsdk.ws — WebSocket
+
+WS 能力位于独立子包 `acfunsdk.ws`，默认安装即可使用；`import acfunsdk` 不会加载 WS 依赖。直播发送弹幕/点赞/送礼仍走 HTTP。
+
+### `AcLiveUp.watch(...)` / `AcLiveRoom`
+
+`AcLiveRoom`（`acfunsdk.ws.AcLiveRoom`）是直播主入口，由 `AcLiveUp.watch()` 创建；也可直接构造或通过 `enter_room(uid)` 使用旧版阻塞入口。
+
+| 成员 | 类型/签名 | 说明 |
+| --- | --- | --- |
+| `start(timeout=None)` | `AcLiveRoom` | 连接、注册并进房，等待 EnterRoomAck；未开播/无票抛 `RuntimeError`，连接/协议失败抛 WS 异常 |
+| `events()` | `Iterator[LiveEvent]` | 逐条产出直播事件；关闭或终态时正常结束；与 `on_event` 二选一 |
+| `close()` | `None` | 停止心跳，尽力发送 UserExit/Unregister 并释放连接 |
+| `join(timeout=None)` | `bool` | 等待会话关闭 |
+| `connected` / `is_open` | `bool`（property） | 注册完成 / EnterRoomAck 已收到且未关闭 |
+| `dropped_events` | `int`（property） | 队列上限导致的丢弃数 |
+| `enter_room(uid)` | `bool` | 旧版兼容入口：加载直播间、启动并阻塞运行 |
+| `reader(seq_id, command, result)` / `output(seq_id, command, result)` | `None` | 旧版兼容回调；子类可覆盖 |
+
+`LiveEvent`：`kind`（`action`/`state`/`notify`/`status`/`error`/`raw`）、`signal`、`payload`（解析后的 dict 或 `None`）、`raw_data`、`received_at`、`message_type`；`signal_path` 返回完整 signal 路径。
+
+### `AcLiveReader` / `AcLiveScreen` / `AcLiveDanmaku`
+
+| 类 | 说明 |
+| --- | --- |
+| `AcLiveReader(**config)` | 旧版文本格式化器；支持 `filters`、`output_temp`、`type_name`、`time_tans`、`userid_only`、`gift`；实例状态隔离 |
+| `AcLiveScreen(acer, ws_links=None, ...)` | 旧版屏幕输出：`enter_room(uid, msg_temp=None, filters=None)`、`display(data)` |
+| `AcLiveDanmaku(acer, ws_links=None, ...)` | 旧版评论落盘：`enter_room(uid, log_path)`，文件名 `{uid}_{createTime}.log` |
+
+### `AcFun.AcIM(...)` / `AcIM`
+
+`AcIM`（`acfunsdk.ws.AcIM`）需要登录；`acer.acfun.AcIM()` 未登录抛 `NotInCar`。注册后自动发送 `ClientConfigGet + Message.Session` 并缓存会话。
+
+| 成员 | 类型/签名 | 说明 |
+| --- | --- | --- |
+| `get_sessions()` | `dict` | 获取私信会话列表；未启动时自动注册；旧名 `im_get_sessions()` |
+| `open_session(uid)` | `dict` | 创建/打开与指定用户的会话；旧名 `im_session_start(uid)` |
+| `close_session(uid)` | `bool` | 关闭会话；旧名 `im_session_close(uid)` |
+| `pull_messages(uid, min_seq, max_seq, count=10)` | `dict` | 拉取历史私信；旧名 `im_pull_message(...)` |
+| `send_text(uid, content)` | `dict` | 发送文本私信；旧名 `im_send(uid, content)` |
+| `send_image(uid, image_data)` | `dict` | 上传并发送图片私信；旧名 `im_send_image(uid, image_data)` |
+| `events()` | `Iterator[IMEvent]` | 逐条产出推送/状态/错误事件；`on_event` 与 `events()` 二选一 |
+| `ready` / `sessions` / `status` / `connected` | property | 首次会话列表是否到达 / 最近会话列表 / 当前状态 / 注册状态 |
+| `start(timeout=None)` / `close()` | `AcIM` / `None` | 启动并等待注册 / 关闭并释放连接 |
+
+`IMEvent`：`command`、`seq_id`、`payload`、`raw_data`、`received_at`。`payload` 中的 `text`/`image` 为按 contentType 解码的结果；无法解码时保留 `content_raw`（base64）。
+
+### 底层与异常
+
+`AcWebSocket(acer, ws_links=None, origin=None, role='live', **kwargs)` 保留 `run()`（阻塞）、`close()`、`restart()`、`task()`、`ans_task()`、`reader()` 兼容入口。`ProtosMaker(auth, role='live', ...)` 保留全部旧 Request 方法（`BasicRegister_Request`、`KeepAlive_Request`、`ZtLiveCsEnterRoom_Request`、`MessagePullOld_Request` 等），并提供 `PushAck_Request(header_seq_id)`。
+
+WS 异常沿用现有异常语义：`WSConnectionError`/`WSClosed`/`WSTimeoutError` 继承 `AcExploded`；`WSProtocolError`/`WSRemoteError` 继承 `TingBuDong`。`WSRemoteError` 额外带 `code`、`command`、`seq_id`。
 
 ---
 

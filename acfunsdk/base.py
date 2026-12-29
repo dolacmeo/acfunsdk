@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import time
+import weakref
 import httpx
 from typing import Literal, Dict, Any, Optional
 from packaging.version import Version
@@ -72,6 +73,7 @@ class Acer:
         self.cookie_dir = cookie_dir
         self.auto_signin = auto_signin
         self.interval = interval
+        self._ws_sessions = weakref.WeakSet()
         self.client = self._build_client()
         self.did = None
         self.data = {}
@@ -115,6 +117,7 @@ class Acer:
         self.cookie_dir = self.config.get("cookie_dir")
         self.auto_signin = self.config.get("auto_signin", False)
         self.interval = self.config.get("interval")
+        self._ws_sessions = weakref.WeakSet()
         self.client = client
         self.did = did
         self.data = {}
@@ -172,7 +175,21 @@ class Acer:
 
     def close(self):
         """关闭底层 httpx 客户端。"""
+        self._close_ws_sessions()
         self.client.close()
+
+    def _register_ws_session(self, session):
+        """登记活跃的 WebSocket 会话，供 close()/logout() 统一关闭。"""
+        self._ws_sessions.add(session)
+
+    def _close_ws_sessions(self):
+        """关闭当前 Acer 创建的全部 WebSocket 会话。"""
+        for session in list(self._ws_sessions):
+            try:
+                session.close()
+            except Exception:
+                logging.getLogger(__name__).exception("关闭 WebSocket 会话失败")
+        self._ws_sessions.clear()
 
     def __enter__(self):
         return self
@@ -360,6 +377,7 @@ class Acer:
 
     def logout(self) -> bool:
         """退出登录并重置客户端会话与个人子模块。"""
+        self._close_ws_sessions()
         try:
             self._request("GET", AcSource.apis['logout'])
         except (httpx.HTTPError, AcExploded):

@@ -1,35 +1,40 @@
 # coding=utf-8
+"""直播（AcLive）、直播项（LiveItem）与主播（AcLiveUp）对象。"""
 from __future__ import annotations
 
 from .utils import os, json, time, subprocess, parse
-from .utils import AcSource, need_login, emoji_cleanup
-from ..exceptions import TingBuDong
+from .utils import AcSource, need_login, emoji_cleanup, rate_sleep
+from ..exceptions import AcExploded, TingBuDong
 
 __author__ = 'dolacmeo'
 
 
 class AcLive:
+    """直播首页：获取直播列表与直播间对象。"""
     last_update = None
-    raw_data = dict()
 
     def __init__(self, acer):
         self.acer = acer
+        self.last_update = None
+        self.raw_data = {}
         self._get_list()
 
     @property
     def referer(self):
+        """直播首页地址。"""
         return f"{AcSource.routes['live_index']}"
 
     def __repr__(self):
-        return f"AcLive(直播 - AcFun弹幕视频网)"
+        return "AcLive(直播 - AcFun弹幕视频网)"
 
     def _get_list(self):
         if self.last_update is None or time.time() - self.last_update >= 60:
-            api_req = self.acer.client.get(AcSource.apis['live_list'])
+            api_req = self.acer._request("GET", AcSource.apis['live_list'])
             self.raw_data = api_req.json()
             self.last_update = time.time()
 
     def list(self, obj: bool = False) -> list | None:
+        """返回直播列表；obj=True 时返回 AcLiveUp 对象列表。"""
         self._get_list()
         if obj is False:
             return self.raw_data.get("liveList")
@@ -39,24 +44,31 @@ class AcLive:
         return lives
 
     def get(self, uid: int | str):
+        """按主播 uid 创建 AcLiveUp 对象。"""
         return AcLiveUp(self.acer, uid)
 
 
 class LiveItem:
+    """单个直播间播放信息：开播状态、标题、开播时间、m3u8 地址与播放。"""
     raw_data = None
     is_open = False
     liveId = None
     enterRoomAttach = None
-    availableTickets = []
-    representation = []
 
     def __init__(self, acer, uid: int, parent):
         self.acer = acer
         self.uid = uid
         self.parent = parent
+        self.raw_data = None
+        self.is_open = False
+        self.liveId = None
+        self.enterRoomAttach = None
+        self.availableTickets = []
+        self.representation = []
         self.loading()
 
     def loading(self):
+        """拉取直播播放数据，记录开播状态、直播 ID 与清晰度列表。"""
         form_data = {"authorId": self.uid, "pullStreamType": "FLV"}
         api_data = self.parent._api_action('live_play', form_data)
         if api_data.get('result') == 129004:
@@ -75,18 +87,21 @@ class LiveItem:
 
     @property
     def title(self):
+        """直播间标题，未开播返回提示文本。"""
         if self.is_open is False:
             return "当前主播未开播"
         return self.raw_data.get("caption")
 
     @property
     def start_time(self):
+        """开播时间字符串，未开播返回占位符。"""
         if self.is_open is False:
             return "????????"
         create_time = self.raw_data.get('liveStartTime', 0) // 1000
         return time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(create_time))
 
     def m3u8_url(self, quality: int | str = -1, only_url: bool = True):
+        """获取指定清晰度的直播 m3u8 地址或完整清晰度数据（quality=-1 为默认清晰度）。"""
         if self.is_open is not True:
             raise RuntimeError("直播未开启或当前不可播放")
         if quality == -1:
@@ -101,6 +116,7 @@ class LiveItem:
             return self.representation[quality]
 
     def play(self, potplayer_path: os.PathLike | str, quality: int | str = -1):
+        """调用外部 PotPlayer 播放直播，返回 subprocess.Popen 进程。"""
         if self.is_open is not True:
             raise RuntimeError("直播未开启或当前不可播放")
         if not os.path.exists(potplayer_path):
@@ -112,28 +128,44 @@ class LiveItem:
 
 
 class AcLiveUp:
+    """直播间/主播对象：直播间信息、视频投稿、弹幕互动、礼物与举报。"""
     uid = None
     is_404 = False
-    raw_data = dict()
-    report_data = dict()
     live = None
 
-    def __init__(self, acer, uid: int | str):
+    def __init__(self, acer, uid: int | str, data: dict | None = None):
         self.acer = acer
         self.uid = uid
-        self.AcUp = self.acer.acfun.AcUp(self.uid)
-        self.is_404 = self.AcUp.is_404
-        self.loading()
+        self.raw_data = {}
+        self.report_data = {}
+        self.live = None
+        self.is_404 = False
+        self._prefilled = data is not None
+        self._acup = None
+        if data is not None:
+            self.raw_data = data
+        else:
+            self.loading()
         self._saver = None
         if hasattr(self.acer, 'acsaver'):
             self._saver = acer.acsaver.get_saver(self)
 
     @property
+    def AcUp(self):
+        """主播的 AcUp 对象（惰性加载；首次访问时请求 userInfo 并同步 is_404）。"""
+        if self._acup is None:
+            self._acup = self.acer.acfun.AcUp(self.uid)
+            self.is_404 = self._acup.is_404
+        return self._acup
+
+    @property
     def referer(self):
+        """直播间页面地址。"""
         return f"{AcSource.routes['live']}{self.uid}"
 
     @property
     def qrcode(self):
+        """直播间页面二维码图片地址。"""
         parma = {
             "content": self.referer,
             "contentType": "URL",
@@ -145,10 +177,12 @@ class AcLiveUp:
 
     @property
     def mobile_url(self):
+        """直播间移动端分享地址。"""
         return f"{AcSource.routes['share_live']}{self.uid}"
 
     @property
     def mobile_qrcode(self):
+        """直播间移动端分享二维码图片地址。"""
         parma = {
             "content": self.mobile_url,
             "contentType": "URL",
@@ -160,12 +194,22 @@ class AcLiveUp:
 
     @property
     def title(self):
-        if self.past_time < 0:
+        """直播间标题，未开播返回“未开播”。
+
+        通过 data 预填（如 AcLive.list(obj=True)）且未加载直播状态时，
+        返回已预填的标题；加载过但未开播时返回“未开播”。
+        """
+        if self.live is None:
+            if self._prefilled:
+                return self.raw_data.get('title') or "未开播"
+            return "未开播"
+        if self.live.is_open is False:
             return "未开播"
         return self.raw_data.get('title', '')
 
     @property
     def cover(self):
+        """直播间封面图地址。"""
         urls = self.raw_data.get("coverUrls", [])
         if len(urls):
             return urls[0]
@@ -173,17 +217,23 @@ class AcLiveUp:
 
     @property
     def username(self):
+        """主播用户名。"""
         return self.raw_data.get('user', {}).get('name', '')
 
     def up(self):
-        return self.acer.acfun.AcUp(self.uid)
+        """返回主播的 AcUp 对象（复用惰性加载的 AcUp）。"""
+        return self.AcUp
 
     def __repr__(self):
         return f"AcLive(#{self.uid} {self.title} @{self.username})".encode(errors='replace').decode()
 
     def loading(self):
+        """加载直播间信息，按开播状态创建 LiveItem，登录时获取举报选项。"""
         param = {"authorId": self.uid}
-        api_req = self.acer.client.get(AcSource.apis['live_info'], params=param)
+        api_req = self.acer._request("GET", AcSource.apis['live_info'], params=param)
+        if api_req.status_code != 200:
+            raise AcExploded(f"live_info API请求失败 HTTP {api_req.status_code}",
+                             url=AcSource.apis['live_info'], status_code=api_req.status_code)
         self.raw_data = api_req.json()
         if self.past_time > -1:
             self.live = LiveItem(self.acer, self.uid, self)
@@ -192,19 +242,22 @@ class AcLiveUp:
             self.report_data['audience'] = self._get_report_data('liveStreamAudience')
 
     def save_all(self):
+        """调用 acsaver 保存当前直播间数据。"""
         if self._saver is None:
             raise ImportError("Depend on acsaver>=0.1.3, and need setup 'acsaver_path' in acer first")
         return self._saver.save_all()
 
     @property
     def past_time(self):
+        """返回距离直播间创建时间的毫秒数，无创建时间返回 -1。"""
         if "createTime" not in self.raw_data:
             return -1
         return (time.time_ns() // pow(10, 6)) - self.raw_data.get("createTime", 0)
 
     def contents(self, obj: bool = False):
+        """获取主播投稿视频；obj=True 时返回 AcVideo 列表。"""
         param = {"authorId": self.uid}
-        api_req = self.acer.client.get(AcSource.apis['live_up_contents'], params=param)
+        api_req = self.acer._request("GET", AcSource.apis['live_up_contents'], params=param)
         api_data = api_req.json()
         if obj is False:
             return api_data
@@ -219,24 +272,27 @@ class AcLiveUp:
             "did": self.acer.did,
         }
         param = self.acer.update_token(param)
-        api_req = self.acer.client.post(AcSource.apis[api_name], params=param, data=form_data,
+        api_req = self.acer._request("POST", AcSource.apis[api_name], params=param, data=form_data,
                                         headers={'referer': f"{AcSource.routes['live_index']}"})
         return api_req.json()
 
     def my_balance(self):
+        """获取当前账号的 AC 币与香蕉余额字典。"""
         api_data = self._api_action('live_balance', {"visitorId": self.uid})
         values = api_data.get("data", {}).get("payWalletTypeToBalance", {})
         return {"acb": values.get('1', 0), "banana": values.get('2', 0)}
 
     def medal_info(self):
-        api_req = self.acer.client.post(AcSource.apis['live_medal'], params={"uperId": self.uid})
+        """获取当前直播间的粉丝勋章信息。"""
+        api_req = self.acer._request("POST", AcSource.apis['live_medal'], params={"uperId": self.uid})
         api_data = api_req.json()
         if api_data.get("result") != 0:
             raise TingBuDong(f"live_medal result={api_data.get('result')!r}")
         return api_data
 
     def push_danmaku(self, content: str):
-        if self.live.is_open is False:
+        """向直播间发送弹幕，成功返回 True。"""
+        if self.live is None or self.live.is_open is False:
             return False
         form_data = {
             "visitorId": self.uid,
@@ -247,7 +303,8 @@ class AcLiveUp:
         return api_data.get('result') == 1
 
     def like(self, times: int, max_retry: int = 10):
-        if self.live.is_open is False:
+        """为直播间点赞指定次数（失败重试 max_retry 次），全部成功返回 True。"""
+        if self.live is None or self.live.is_open is False:
             return False
         form_data = {
             "visitorId": self.uid,
@@ -262,29 +319,32 @@ class AcLiveUp:
                 times -= 1
             else:
                 retry += 1
-            time.sleep(1)
-        return True
+            rate_sleep(self.acer, 1)
+        return times <= 0
 
     def gift_list(self):
-        if self.live.is_open is False:
+        """获取直播间可送礼物字典（键为礼物 ID）。"""
+        if self.live is None or self.live.is_open is False:
             return False
         form_data = {
             "visitorId": self.uid,
             "liveId": self.live.liveId,
         }
         api_data = self._api_action('live_gift_list', form_data)
+        data = api_data.get('data') or {}
         gifts = dict()
-        for gift in api_data.get('data', {}).get('giftList', []):
+        for gift in data.get('giftList', []) or []:
             gifts.update({f"{gift['giftId']}": gift})
-        ext_gift = api_data.get('data', {}).get('externalDisplayGift', {}).get('giftList', [])
+        ext_gift = (data.get('externalDisplayGift') or {}).get('giftList', []) or []
         if len(ext_gift):
             ext_gift = ext_gift[0]
-            ext_gift.update({"tipsDelayTime": api_data.get('data', {}).get('externalDisplayGiftTipsDelayTime', 0)})
+            ext_gift.update({"tipsDelayTime": data.get('externalDisplayGiftTipsDelayTime', 0)})
             gifts.update({f"{ext_gift['giftId']}": ext_gift})
         return gifts
 
     def send_gift(self, gift_id: int, size: int, times: int = 1, max_retry: int = 10):
-        if self.live.is_open is False:
+        """向直播间赠送礼物（校验礼物、数量与余额），成功返回 True。"""
+        if self.live is None or self.live.is_open is False:
             return False
         gift_data = self.gift_list()
         # 判断礼物类型是否存在
@@ -292,15 +352,17 @@ class AcLiveUp:
             return False
         this_gift = gift_data.get(f"{gift_id}", {})
         # 判断礼物数量是否正确
-        if size not in this_gift.get("allowBatchSendSizeList", []):
+        if size not in (this_gift.get("allowBatchSendSizeList") or []):
             return False
         # 判断余额是否充足
         gift_type = this_gift.get("payWalletType", 0)
-        gift_type_name = [0, 'acb', 'banana'][gift_type]
-        gift_price = this_gift.get("giftPrice")
+        gift_type_name = {1: 'acb', 2: 'banana'}.get(gift_type)
+        if gift_type_name is None:
+            return False
+        gift_price = this_gift.get("giftPrice") or 0
         total_price = gift_price * size * times
         balance = self.my_balance()
-        if balance[gift_type_name] < total_price:
+        if balance.get(gift_type_name, 0) < total_price:
             return False
         combo_id = f"{gift_id}_{gift_id}_{time.time():.0f}000"
         form_data = {
@@ -317,8 +379,8 @@ class AcLiveUp:
                 times -= 1
             else:
                 retry += 1
-            time.sleep(0.1)
-        return True
+            rate_sleep(self.acer, 0.1)
+        return times <= 0
 
     @need_login
     def _get_report_data(self, sub_biz: str):
@@ -337,7 +399,7 @@ class AcLiveUp:
             "did": self.acer.did,
         }
         data = self.acer.update_token(data)
-        api_req = self.acer.client.post(AcSource.apis[api_name[sub_biz]], params=data, json=data)
+        api_req = self.acer._request("POST", AcSource.apis[api_name[sub_biz]], params=data, json=data)
         api_data = api_req.json()
         if api_data.get("result") != 1:
             raise TingBuDong(f"live_report config result={api_data.get('result')!r}")
@@ -370,12 +432,13 @@ class AcLiveUp:
             "userId": self.acer.uid,
             "did": self.acer.did,
         }
-        api_req = self.acer.client.post(AcSource.apis[api_name[sub_biz]], params=param, json=data)
+        api_req = self.acer._request("POST", AcSource.apis[api_name[sub_biz]], params=param, json=data)
         api_data = api_req.json()
         return api_data
 
     @need_login
     def report_host(self, code: int, reason: str | None = None):
+        """举报主播（code 须在主播举报码表内）。"""
         codes = [i['id'] for i in self.report_data['host']]
         if code not in codes:
             raise ValueError(f"code 不在主播举报码表内: {code!r}")
@@ -383,6 +446,7 @@ class AcLiveUp:
 
     @need_login
     def report_audience(self, code: int, reason: str | None = None):
+        """举报直播间观众（code 须在观众举报码表内）。"""
         codes = [i['id'] for i in self.report_data['audience']]
         if code not in codes:
             raise ValueError(f"code 不在观众举报码表内: {code!r}")

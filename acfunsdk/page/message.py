@@ -1,4 +1,5 @@
 # coding=utf-8
+"""消息中心：消息基类与各类型消息对象，以及 MyMessage 消息查询。"""
 from .utils import re, json, time, Bs
 from .utils import AcSource, thin_string
 from ..exceptions import TingBuDong
@@ -7,6 +8,7 @@ __author__ = 'dolacmeo'
 
 
 class Message:
+    """消息基类：保存原始数据、摘要、时间与来源用户。"""
     intro = None
     create_at = None
     whom = None
@@ -26,12 +28,14 @@ class Message:
         return f"AcMsg({self.intro})"
 
     def user(self):
+        """返回消息来源用户的 AcUp 对象，无用户信息返回 None。"""
         if self.whom is None:
             return None
-        return self.acer.acfun.AcUp(self.whom)
+        return self.acer.acfun.AcUp(self.whom['userId'])
 
 
 class ReplyMsg(Message):
+    """回复消息：评论/回复内容及被回复内容，可定位原评论。"""
 
     def __init__(self, acer, **kwargs):
         self.content_title = kwargs.get('content_title', '')
@@ -44,15 +48,24 @@ class ReplyMsg(Message):
     def __repr__(self):
         return f"AcReply({self.content_title}—— {self.content} @{self.username})"
 
-    def content(self):
-        return self.acer.get(self.raw_data.get('content_url'))
+    def content_obj(self):
+        """解析消息指向的内容对象。"""
+        url = self.raw_data.get('content_url')
+        if not url:
+            return None
+        return self.acer.get(url)
 
     def replay(self):
-        comments = self.content().comment()
+        """获取被回复的评论对象（调用 comment().find）。"""
+        content = self.content_obj()
+        if content is None or not hasattr(content, 'comment'):
+            return None
+        comments = content.comment()
         return comments.find(self.raw_data.get('ncid'))
 
 
 class LikeMsg(ReplyMsg):
+    """点赞消息。"""
 
     def __init__(self, acer, **kwargs):
         super().__init__(acer, **kwargs)
@@ -62,6 +75,7 @@ class LikeMsg(ReplyMsg):
 
 
 class AtMsg(ReplyMsg):
+    """@ 我的消息。"""
 
     def __init__(self, acer, **kwargs):
         super().__init__(acer, **kwargs)
@@ -71,6 +85,7 @@ class AtMsg(ReplyMsg):
 
 
 class GiftMsg(Message):
+    """礼物消息（含香蕉数量）。"""
     banana = 0
 
     def __init__(self, acer, **kwargs):
@@ -84,6 +99,7 @@ class GiftMsg(Message):
 
 
 class NoticeMsg(Message):
+    """站内公告消息。"""
 
     def __init__(self, acer, **kwargs):
         self.content_title = kwargs.get('content_title', '')
@@ -94,6 +110,7 @@ class NoticeMsg(Message):
 
 
 class SystemMsg(Message):
+    """系统通知消息（关注、审核通过、收藏等）。"""
     classify = None
 
     def __init__(self, acer, **kwargs):
@@ -121,6 +138,7 @@ class SystemMsg(Message):
 
 
 class MyMessage:
+    """消息中心：查询未读数与评论、点赞、@、礼物、公告、系统通知列表。"""
     req_count = 0
     means = {
         'new_comment': '评论',
@@ -143,9 +161,10 @@ class MyMessage:
 
     @property
     def unread(self):
+        """返回各类型未读消息数量字典，未登录或失败返回 None。"""
         if self.acer.is_logined is False:
             return None
-        api_req = self.acer.client.get(AcSource.apis['unread'])
+        api_req = self.acer._request("GET", AcSource.apis['unread'])
         api_data = api_req.json()
         if api_data.get('result') != 0:
             return None
@@ -163,14 +182,17 @@ class MyMessage:
             "pageNum": page,
             "t": str(time.time_ns())[:13],
         }
-        api_req = self.acer.client.get(AcSource.apis['message'] + vid, params=param)
+        api_req = self.acer._request("GET", AcSource.apis['message'] + vid, params=param)
         if api_req.text.endswith("/*<!-- fetch-stream -->*/"):
             api_data = json.loads(api_req.text[:-25])
             page_obj = Bs(api_data.get('html', ''), 'lxml')
         else:
-            return None
+            raise TingBuDong("消息列表响应缺少 fetch-stream 尾标")
         item_data = list()
-        total = str(page_obj.select_one('#listview').attrs['totalcount'])
+        listview = page_obj.select_one('#listview')
+        if listview is None:
+            raise TingBuDong("消息列表响应缺少 #listview")
+        total = str(listview.attrs.get('totalcount', 0))
         for item in page_obj.select('#listview > ul,.main-block-msg-item'):
             if vid == '':
                 main_url = AcSource.scheme + ':' + item.select_one('.intro').a.attrs['href']
@@ -266,37 +288,43 @@ class MyMessage:
         return item_data, total
 
     def reply(self, page: int = 1, obj: bool = False):
+        """获取回复消息列表；obj=True 时返回 ReplyMsg 列表。"""
         api_data, total = self._get_msg_api('', page)
         if obj is True:
-            return [ReplyMsg(self, **i) for i in api_data]
+            return [ReplyMsg(self.acer, **i) for i in api_data]
         return api_data
 
     def like(self, page: int = 1, obj: bool = False):
+        """获取点赞消息列表；obj=True 时返回 LikeMsg 列表。"""
         api_data, total = self._get_msg_api('like', page)
         if obj is True:
-            return [LikeMsg(self, **i) for i in api_data]
+            return [LikeMsg(self.acer, **i) for i in api_data]
         return api_data
 
     def at(self, page: int = 1, obj: bool = False):
+        """获取 @ 我的消息列表；obj=True 时返回 AtMsg 列表。"""
         api_data, total = self._get_msg_api('atmine', page)
         if obj is True:
-            return [AtMsg(self, **i) for i in api_data]
+            return [AtMsg(self.acer, **i) for i in api_data]
         return api_data
 
     def gift(self, page: int = 1, obj: bool = False):
+        """获取礼物消息列表；obj=True 时返回 GiftMsg 列表。"""
         api_data, total = self._get_msg_api('gift', page)
         if obj is True:
-            return [GiftMsg(self, **i) for i in api_data]
+            return [GiftMsg(self.acer, **i) for i in api_data]
         return api_data
 
     def notice(self, page: int = 1, obj: bool = False):
+        """获取站内公告列表；obj=True 时返回 NoticeMsg 列表。"""
         api_data, total = self._get_msg_api('sysmsg', page)
         if obj is True:
-            return [NoticeMsg(self, **i) for i in api_data]
+            return [NoticeMsg(self.acer, **i) for i in api_data]
         return api_data
 
     def system(self, page: int = 1, obj: bool = False):
+        """获取系统通知列表；obj=True 时返回 SystemMsg 列表。"""
         api_data, total = self._get_msg_api('resmsg', page)
         if obj is True:
-            return [SystemMsg(self, **i) for i in api_data]
+            return [SystemMsg(self.acer, **i) for i in api_data]
         return api_data

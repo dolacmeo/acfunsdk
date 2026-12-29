@@ -44,4 +44,7 @@ def test_visitor_get_public_demo_url(acer_visitor, label: str, url: str):
     """每条 URL 应与 examples/acer_demo.py 中对应 acer.get(...) 一致。"""
     obj = acer_visitor.get(url)
     assert obj is not None
+    assert getattr(obj, "is_404", False) is False
+    if label == "share":
+        assert type(obj).__name__ == "AcVideo"
     assert repr(obj)

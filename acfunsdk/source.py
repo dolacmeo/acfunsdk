@@ -1,4 +1,5 @@
 # coding=utf-8
+"""AcFun 静态配置：域名、路由与 API 路径定义。"""
 # LastCheck: 2026/04/05 - APIs may be outdated, verify against AcFun website
 # TODO: Check and update API endpoints if necessary
 
@@ -13,7 +14,7 @@ class AcSource:
         "accept-language":  "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6",
         'User-Agent':       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
                             'AppleWebKit/537.36 (KHTML, like Gecko) '
-                            'Chrome/104.0.5112.102 Safari/537.36'
+                            'Chrome/131.0.0.0 Safari/537.36'
     }
     scheme = "https"
     domains = {
@@ -205,10 +206,10 @@ class AcSource:
         'live_up_contents':  f"{scheme}://{domains['live']}/api/liveExtra/info",
         'live_medal':        f"{scheme}://{domains['live']}/rest/pc-direct/fansClub/live/medalInfo",
         'follow_live_users': f"{scheme}://{domains['main']}/rest/pc-direct/live/followLiveUsers",
-        'live_report_a0':    f"https://report.m.zt.kuaishou.com/rest/zt/report/ACFUN_APP/liveStreamAudience/file/download",
-        'live_report_a1':    f"https://report.m.zt.kuaishou.com/rest/zt/report/ACFUN_APP/liveStreamAudience/web/upload",
-        'live_report_h0':    f"https://report.m.zt.kuaishou.com/rest/zt/report/ACFUN_APP/liveStream/file/download",
-        'live_report_h1':    f"https://report.m.zt.kuaishou.com/rest/zt/report/ACFUN_APP/liveStream/web/upload",
+        'live_report_a0':    "https://report.m.zt.kuaishou.com/rest/zt/report/ACFUN_APP/liveStreamAudience/file/download",
+        'live_report_a1':    "https://report.m.zt.kuaishou.com/rest/zt/report/ACFUN_APP/liveStreamAudience/web/upload",
+        'live_report_h0':    "https://report.m.zt.kuaishou.com/rest/zt/report/ACFUN_APP/liveStream/file/download",
+        'live_report_h1':    "https://report.m.zt.kuaishou.com/rest/zt/report/ACFUN_APP/liveStream/web/upload",
         # 图片上传
         'image_upload_gettoken': f"{scheme}://{domains['main']}/rest/pc-direct/image/upload/getToken",
         'image_upload_resume':   "https://upload.kuaishouzt.com/api/upload/resume",

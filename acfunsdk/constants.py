@@ -1,4 +1,5 @@
 # coding=utf-8
+"""资源类型、路由类型与中文名称的映射常量。"""
 # Constants for acfunsdk
 
 resource_type_map = {

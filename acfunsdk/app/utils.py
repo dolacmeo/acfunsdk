@@ -1,4 +1,5 @@
 # coding=utf-8
+"""AcFun APP 接口签名相关调研记录与注释（未实现具体请求逻辑）。"""
 
 __author__ = 'dolacmeo'
 

@@ -1,22 +1,24 @@
 # coding=utf-8
+"""页面解析通用工具：VideoItem、AcDetail 基类、B64 编解码与文本/URL 辅助函数。"""
 import os
 import re
 import json
 import time
-import math
-import httpx
+import math as math
+import httpx as httpx
 import base64
 import datetime
 import subprocess
 from uuid import uuid4
 from urllib import parse
-from typing import Literal
+from typing import Literal as Literal
 from datetime import timedelta
 from bs4 import BeautifulSoup as Bs
-from bs4.element import Tag
+from bs4.element import Tag as Tag
 from ..source import AcSource
-from ..exceptions import need_login, not_404, TingBuDong
-from ..constants import resource_type_map, routes_type_map, type_routes_map, resource_type_str_map
+from ..exceptions import need_login as need_login, not_404, TingBuDong, AcExploded
+from ..constants import (resource_type_map as resource_type_map, routes_type_map as routes_type_map,
+                         type_routes_map, resource_type_str_map as resource_type_str_map)
 
 __author__ = 'dolacmeo'
 
@@ -37,6 +39,7 @@ acpage_regex = {
 
 
 class VideoItem:
+    """视频播放项：封装单个分P的播放数据、清晰度、m3u8 地址、场景与热点信息。"""
     raw_data = None
 
     def __init__(self, acer, video_id: int, sub_title: str, referer: str, parent):
@@ -52,7 +55,7 @@ class VideoItem:
 
     def _get_data_from_quick_view(self) -> dict | None:
         param = {"quickViewId": "videoInfo_new", "ajaxpipe": 1}
-        page_req = self.acer.client.get(self.referer, params=param)
+        page_req = self.acer._request("GET", self.referer, params=param)
         if not page_req.text.endswith("/*<!-- fetch-stream -->*/"):
             raise TingBuDong("video quickView 响应缺少 fetch-stream 尾标")
         page_data = json.loads(page_req.text[:-25])
@@ -66,7 +69,7 @@ class VideoItem:
             "resourceType": self.parent.resource_type,
             "videoId": self.vid
         }
-        api_req = self.acer.client.get(AcSource.apis['video_ksplay'], params=param)
+        api_req = self.acer._request("GET", AcSource.apis['video_ksplay'], params=param)
         if api_req.status_code != 200:
             raise AcExploded(f"video_ksplay API请求失败 HTTP {api_req.status_code}", url=AcSource.apis['video_ksplay'], status_code=api_req.status_code)
         api_data = api_req.json()
@@ -76,9 +79,26 @@ class VideoItem:
 
     @property
     def quality(self) -> list:
-        return self.raw_data.get("transcodeInfos", [])
+        """返回可用的清晰度（transcodeInfos）列表。"""
+        return (self.raw_data or {}).get("transcodeInfos", [])
 
-    def m3u8_url(self, quality: int | str = 0, hevc: bool = True, only_url: bool = True) -> dict | str | None:
+    def m3u8_url(self, quality: int | str = 0, hevc: bool = True, only_url: bool = True) -> tuple | dict | None:
+        """获取指定清晰度的 m3u8 播放地址。
+
+        Args:
+            quality: 清晰度索引或 qualityType 字符串（默认 0）。
+            hevc: 是否使用 HEVC 播放流。
+            only_url: True 时返回 (主地址, 备用地址列表)，否则返回清晰度数据字典。
+
+        Returns:
+            主地址与备用地址元组，或清晰度数据字典。
+
+        Raises:
+            ValueError: quality 越界或未知。
+            TingBuDong: 缺少播放数据或解析失败。
+        """
+        if not isinstance(self.raw_data, dict):
+            raise TingBuDong("缺少播放数据")
         if isinstance(quality, int):
             if quality not in range(len(self.quality)):
                 raise ValueError(f"quality index 越界: {quality!r}，共 {len(self.quality)} 档")
@@ -91,9 +111,21 @@ class VideoItem:
         else:
             return None
         code_type = "ksPlayJsonHevc" if hevc is True else "ksPlayJson"
-        play_data = json.loads(self.raw_data.get(code_type, ""))
-        this_quality = play_data.get("adaptationSet", [{}])[0].get("representation")[quality]
-        domains = self.raw_data.get("domainInfos", [])
+        raw_play = self.raw_data.get(code_type)
+        if not raw_play:
+            raise TingBuDong(f"缺少播放数据: {code_type}")
+        try:
+            play_data = json.loads(raw_play)
+        except (TypeError, ValueError) as exc:
+            raise TingBuDong(f"播放数据解析失败: {code_type}") from exc
+        adaptation_set = play_data.get("adaptationSet") or []
+        representation = adaptation_set[0].get("representation") if adaptation_set else None
+        if not representation or quality >= len(representation):
+            raise TingBuDong(f"播放数据缺少清晰度信息: {quality!r}")
+        this_quality = representation[quality]
+        domains = self.raw_data.get("domainInfos") or []
+        if not isinstance(this_quality.get('backupUrl'), list):
+            this_quality['backupUrl'] = []
         if len(domains):
             main_url = parse.urlsplit(this_quality['url'])
             this_quality['backupUrl'] = list()
@@ -105,6 +137,7 @@ class VideoItem:
         return this_quality
 
     def play(self, potplayer_path: os.PathLike | str, quality: int | str = "1080p", hevc: bool = True):
+        """调用外部 PotPlayer 播放指定清晰度，返回 subprocess.Popen 进程。"""
         if not os.path.exists(potplayer_path):
             raise FileNotFoundError(str(potplayer_path))
         adapt = self.m3u8_url(quality, hevc, False)
@@ -117,12 +150,13 @@ class VideoItem:
 
     @property
     def scenes(self) -> dict | None:
+        """获取视频雪碧图（缩略图）与时间位置数据，失败或不存在返回 None。"""
         form_data = {
             "resourceId": self.parent.resource_id,
             "resourceType": self.parent.resource_type,
             "videoId": self.vid
         }
-        api_req = self.acer.client.post(AcSource.apis['video_scenes'], data=form_data)
+        api_req = self.acer._request("POST", AcSource.apis['video_scenes'], data=form_data)
         if api_req.status_code != 200:
             raise AcExploded(f"video_scenes API请求失败 HTTP {api_req.status_code}", url=AcSource.apis['video_scenes'], status_code=api_req.status_code)
         api_data = api_req.json()
@@ -144,11 +178,12 @@ class VideoItem:
 
     @property
     def hotspot(self) -> dict | None:
+        """获取视频热力图分布数据，失败返回 None。"""
         form_data = {
             "resourceId": self.parent.resource_id,
             "resourceType": self.parent.resource_type
         }
-        api_req = self.acer.client.post(AcSource.apis['video_hotspot'], data=form_data)
+        api_req = self.acer._request("POST", AcSource.apis['video_hotspot'], data=form_data)
         if api_req.status_code != 200:
             raise AcExploded(f"video_hotspot API请求失败 HTTP {api_req.status_code}", url=AcSource.apis['video_hotspot'], status_code=api_req.status_code)
         api_data = api_req.json()
@@ -157,21 +192,22 @@ class VideoItem:
         return api_data.get("hotSpotDistribution")
 
     def loading(self):
+        """从 video_ksplay API 加载当前分P的播放数据。"""
         self.raw_data = self._get_data_from_api()
 
     @property
     def danmaku(self) -> object:
+        """返回当前分P对应的 AcDanmaku 对象。"""
         return self.acer.acfun.AcDanmaku(self.vid, self.parent)
 
 
 class AcDetail:
+    """内容详情基类：负责页面抓取解析、通用计数属性，以及按资源类型绑定互动方法。"""
     resource_type = None
     resource_id = None
     is_404 = False
-    raw_data = dict()
     page_text = None
     page_obj = None
-    pagelets = list()
     __funcs = {
         "AcBangumi": ['get_video', 'comment', 'like', 'favorite', 'banana'],
         "AcVideo":   ['up', 'up_uid', 'up_name', 'get_video', 'comment', 'like', 'favorite', 'banana'],
@@ -184,26 +220,44 @@ class AcDetail:
         "404": "咦？世界线变动了。看看其他内容吧~"
     }
 
-    def __init__(self, acer, rtype: str | int, rid: str | int):
+    def __init__(self, acer, rtype: str | int, rid: str | int, data: dict | None = None):
         self.acer = acer
         self.resource_type = int(rtype)
         self.resource_id = int(rid)
         self._saver = None
+        self.raw_data = {}
+        self.is_404 = False
+        self.page_text = None
+        self.page_obj = None
+        self.pagelets = []
         if hasattr(self.acer, 'acsaver'):
             self._saver = acer.acsaver.get_saver(self)
-        self.loading()
+        if data is not None:
+            self.raw_data = data
+            self._bind_funcs()
+        else:
+            self.loading()
+
+    def _bind_funcs(self):
+        """按资源类型把内部互动方法绑定为公开方法。"""
+        if self._objname in self.__funcs.keys():
+            for k in self.__funcs[self._objname]:
+                self.__setattr__(k, getattr(self, f"_{k}"))
 
     @property
     def _objname(self):
+        """返回当前对象的类名（资源类型名）。"""
         return self.__class__.__name__
 
     @property
     def referer(self):
+        """返回当前资源的详情页地址。"""
         route_name = type_routes_map[self._objname]
         return f"{AcSource.routes[route_name]}{self.resource_id}"
 
     @property
     def qrcode(self):
+        """返回当前资源详情页的二维码图片地址。"""
         parma = {
             "content": self.referer,
             "contentType": "URL",
@@ -215,34 +269,42 @@ class AcDetail:
 
     @property
     def title(self):
+        """返回资源标题，由子类覆盖。"""
         return ""
 
     @property
     def view_count(self) -> int:
+        """返回播放/浏览数。"""
         return self.raw_data.get("viewCount", 0)
 
     @property
     def like_count(self) -> int:
+        """返回点赞数。"""
         return self.raw_data.get("likeCount", 0)
 
     @property
     def stow_count(self) -> int:
+        """返回收藏数。"""
         return self.raw_data.get("stowCount", 0)
 
     @property
     def banana_count(self) -> int:
+        """返回投蕉数。"""
         return self.raw_data.get("bananaCount", 0)
 
     @property
     def share_count(self) -> int:
+        """返回分享数。"""
         return self.raw_data.get("shareCount", 0)
 
     @property
     def comment_count(self) -> int:
+        """返回评论数。"""
         return self.raw_data.get("commentCountRealValue", 0)
 
     @property
     def create_time(self) -> datetime:
+        """返回资源创建时间（datetime）。"""
         unix = self.raw_data.get("createTimeMillis", time.time() * 1000)
         return datetime.datetime.fromtimestamp(unix / 1000)
 
@@ -251,32 +313,64 @@ class AcDetail:
             return f"{self._objname}([#{self.resource_id}]咦？世界线变动了。看看其他内容吧~)"
         return f"{self._objname}([#{self.resource_id}]{self.title})"
 
+    @classmethod
+    def parse_page_text(cls, objname: str, text: str) -> dict:
+        """从详情页 HTML 中提取内嵌的页面数据字典。"""
+        rex = acpage_regex.get(objname, [])
+        if objname == "AcBangumi":
+            matched = match1(text, *rex)
+            if len(matched) < 2:
+                raise TingBuDong(f"{objname} 页面解析失败")
+            try:
+                data = json.loads(matched[0])
+                page_list = json.loads(matched[1])
+            except json.JSONDecodeError as exc:
+                raise TingBuDong(f"{objname} 页面解析失败") from exc
+            if not isinstance(data, dict) or not isinstance(page_list, dict):
+                raise TingBuDong(f"{objname} 页面解析失败")
+            return dict(data=data, list=page_list)
+        elif len(rex):
+            matched = match1(text, *rex)
+            if matched is None:
+                raise TingBuDong(f"{objname} 页面解析失败")
+            try:
+                raw = json.loads(matched)
+            except json.JSONDecodeError as exc:
+                raise TingBuDong(f"{objname} 页面解析失败") from exc
+            if not isinstance(raw, dict):
+                raise TingBuDong(f"{objname} 页面解析失败")
+        else:
+            raw = {}
+        if "ssrContext" in raw:
+            raw = raw.get(type_routes_map[objname])
+            if not isinstance(raw, dict):
+                raise TingBuDong(f"{objname} 页面解析失败")
+        return raw
+
     def loading(self):
-        req = self.acer.client.get(self.referer)
+        """请求详情页并解析页面数据，标记 404 并绑定互动方法。"""
+        req = self.acer._request("GET", self.referer)
         self.is_404 = req.status_code // 100 != 2
         if self.is_404:
             return False
         self.page_text = req.text
         self.page_obj = Bs(req.text, 'lxml')
         self.pagelets = get_page_pagelets(self.page_obj)
-        rex = acpage_regex.get(self._objname, [])
-        if self._objname == "AcBangumi":
-            script_bangumidata, script_bangumilist = match1(req.text, *rex)
-            self.raw_data = dict(data=json.loads(script_bangumidata), list=json.loads(script_bangumilist))
-        elif len(rex):
-            self.raw_data = json.loads(match1(req.text, *rex))
-        if "ssrContext" in self.raw_data.keys():
-            route_name = type_routes_map[self._objname]
-            self.raw_data = self.raw_data.get(route_name)
-        if self._objname in self.__funcs.keys():
-            for k in self.__funcs[self._objname]:
-                self.__setattr__(k, getattr(self, f"_{k}"))
+        self.raw_data = self.parse_page_text(self._objname, req.text)
+        self._bind_funcs()
         self.loading_more()
 
     def loading_more(self):
+        """加载更多页面数据，由子类覆盖。"""
         pass
 
+    def _ensure_loaded(self):
+        """页面数据尚未加载（如 data 预填构造）时，按需补拉一次完整页面。"""
+        if self.page_text is None and not self.is_404:
+            self.loading()
+
     def save_all(self):
+        """调用 acsaver 保存当前资源，未配置 acsaver 时抛出 ImportError。"""
         if self._saver is None:
             raise ImportError("Depend on acsaver>=0.1.3, and need setup 'acsaver_path' in acer first")
         return self._saver.save_all()
@@ -284,53 +378,71 @@ class AcDetail:
     @property
     @not_404
     def _up_uid(self):
-        user = self.raw_data.get('user', {})
-        return user.get("id")
+        """返回资源 UP 主的用户 ID。"""
+        user = self.raw_data.get('user') or {}
+        return user.get("id") if isinstance(user, dict) else None
 
     @property
     @not_404
     def _up_name(self):
-        user = self.raw_data.get('user', {})
-        return user.get("name", "")
+        """返回资源 UP 主的用户名。"""
+        user = self.raw_data.get('user') or {}
+        return user.get("name", "") if isinstance(user, dict) else ""
 
     @not_404
     def _up(self):
-        return self.acer.acfun.AcUp(self._up_uid)
+        """返回资源 UP 主的 AcUp 对象（按 uid 缓存，避免重复请求 userInfo）。"""
+        uid = self._up_uid
+        cached = getattr(self, '_up_cache', None)
+        if cached is None or getattr(cached, 'uid', None) != uid:
+            self._up_cache = self.acer.acfun.AcUp(uid)
+        return self._up_cache
 
     @not_404
     def _get_video(self, video_id: int, sub_title: str, referer: str):
+        """获取指定分P的 VideoItem。"""
         return VideoItem(self.acer, video_id, sub_title, referer, self)
 
     @not_404
     def _comment(self) -> object:
-        return self.acer.acfun.AcComment(self.resource_type, self.resource_id)
+        """返回当前资源的 AcComment 对象（复用 self 作为 main，避免重复请求页面）。"""
+        return self.acer.acfun.AcComment(self.resource_type, self.resource_id, main=self)
 
     @not_404
     def _like(self, on_off: bool):
+        """对当前资源点赞或取消点赞。"""
         if on_off is True:
             return self.acer.like_add(self.resource_type, self.resource_id)
         return self.acer.like_delete(self.resource_type, self.resource_id)
 
     @not_404
+    @need_login
     def _favorite(self, on_off: bool):
+        """收藏或取消收藏当前资源。"""
         if on_off is True:
             return self.acer.favourite.add(self.resource_type, self.resource_id)
         return self.acer.favourite.cancel(self.resource_type, self.resource_id)
 
     @not_404
     def _banana(self, count: int):
+        """给当前资源投蕉（数量须在 1～5 之间）。"""
         if not (1 <= count <= 5):
             raise ValueError(f"投蕉数量须在 1～5 之间: {count!r}")
         return self.acer.throw_banana(self.resource_type, self.resource_id, count)
 
     @not_404
     def report(self, crime: str, proof: str, description: str):
+        """举报当前资源（crime 为举报类型编号，proof 为证据，description 为描述）。"""
+        uid = self._up_uid
+        if uid is None:
+            uid = 0
         return self.acer.acfun.AcReport.submit(
-            self.referer, self.resource_type, self.resource_id, self._up_uid,
+            self.referer, self.resource_type, self.resource_id, uid,
             crime, proof, description)
 
 
 class B64s:
+    """带字符表偏移的 Base64 编解码器（用于 AcFun Cookie 混淆）。"""
     STANDARD = b'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
     EN_TRANS = STANDARD
     DE_TRANS = STANDARD
@@ -344,13 +456,16 @@ class B64s:
             self.DE_TRANS = bytes.maketrans(new, self.STANDARD)
 
     def b64encode(self):
+        """返回偏移编码后的 Base64 字节串。"""
         return base64.standard_b64encode(self.raw).translate(self.EN_TRANS)
 
     def b64decode(self):
+        """解码偏移编码的 Base64 字节串。"""
         return base64.b64decode(self.raw.translate(self.DE_TRANS))
 
 
 def sizeof_fmt(num, suffix="B") -> str:
+    """把字节数格式化为带单位的可读字符串（如 1.0 KiB）。"""
     for unit in ["", "Ki", "Mi", "Gi", "Ti", "Pi", "Ei", "Zi"]:
         if abs(num) < 1024.0:
             return f"{num:3.1f} {unit}{suffix}"
@@ -359,6 +474,7 @@ def sizeof_fmt(num, suffix="B") -> str:
 
 
 def match_info(text) -> dict | None:
+    """从视频卡片 title 属性文本中解析标题、UP 主、发布时间、播放与评论数。"""
     rex = re.compile(r"(?P<title>.*)\r"
                      r"UP:(?P<up>.*)\r"
                      r"发布于(?P<createTime>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})"
@@ -418,6 +534,7 @@ def matchall(text, patterns):
 
 
 def emoji_cleanup(text) -> str:
+    """移除字符串中的 Emoji 字符。"""
     # Ref: https://gist.github.com/Alex-Just/e86110836f3f93fe7932290526529cd1#gistcomment-3208085
     # Ref: https://en.wikipedia.org/wiki/Unicode_block
     EMOJI_PATTERN = re.compile(
@@ -439,7 +556,21 @@ def emoji_cleanup(text) -> str:
     return text
 
 
+def rate_sleep(acer, default: float):
+    """按 Acer.interval 配置休眠；未配置时使用 default 秒，0 表示不等待。"""
+    sleep_fn = getattr(acer, "_sleep", None)
+    if callable(sleep_fn):
+        sleep_fn(default)
+        return
+    interval = getattr(acer, "interval", None)
+    if interval is None:
+        interval = default
+    if interval and interval > 0:
+        time.sleep(interval)
+
+
 def image_uploader(client, image_data: bytes, ext: str = 'jpeg') -> str:
+    """上传图片字节数据到 AcFun 图床并返回图片 URL。"""
     token_req = client.post(AcSource.apis['image_upload_gettoken'], data=dict(fileName=uuid4().hex.upper() + f'.{ext}'))
     if token_req.status_code != 200:
         raise AcExploded(f"image_upload_gettoken API请求失败 HTTP {token_req.status_code}", url=AcSource.apis['image_upload_gettoken'], status_code=token_req.status_code)
@@ -477,6 +608,7 @@ def image_uploader(client, image_data: bytes, ext: str = 'jpeg') -> str:
 
 
 def limit_string(s, n) -> str:
+    """截断字符串到 n 个字符以内（达到长度时以 ... 结尾）。"""
     s = s[:n]
     if len(s) == n:
         s = s[:-2] + "..."
@@ -484,6 +616,7 @@ def limit_string(s, n) -> str:
 
 
 def thin_string(_string: str, no_break: bool = False) -> str:
+    """压缩空白与换行；no_break=False 时用 ↲ 连接多行。"""
     final_str = list()
     for line in _string.replace('\r', '').split('\n'):
         new_line = ' '.join(line.split()).strip()
@@ -495,10 +628,11 @@ def thin_string(_string: str, no_break: bool = False) -> str:
 
 
 def warp_mix_chars(_string: str, lens: int = 40, border: tuple | None = None) -> str | list:
+    """按显示宽度（中文计 2）折行，可加边框字符，返回行列表。"""
     output = list()
     tmp_string = ""
     tmp_count = 0
-    for i, _char in enumerate(_string):
+    for _char in _string:
         char_count = 2 if '\u4e00' <= _char <= '\u9fcc' else 1
         if tmp_count + char_count > lens:
             tmp_string += ' ' * (lens - tmp_count)
@@ -516,11 +650,13 @@ def warp_mix_chars(_string: str, lens: int = 40, border: tuple | None = None) ->
 
 
 def ms2time(ms: int) -> str:
+    """把毫秒时间戳转换为 HH:MM:SS 形式的字符串。"""
     d = timedelta(milliseconds=ms)
     return str(d).split('.')[0]
 
 
 def get_page_pagelets(page_obj) -> list:
+    """提取页面中 pagelet_* 元素 id 列表，存在时追加 footer。"""
     data = list()
     for item in page_obj.select("[id^=pagelet_]"):
         data.append(item.attrs['id'])
@@ -530,6 +666,7 @@ def get_page_pagelets(page_obj) -> list:
 
 
 def url_complete(url) -> str:
+    """补全 URL：// 开头补 https:，相对路径补主站域名。"""
     if isinstance(url, str):
         if url.startswith('//'):
             url = f"https:{url}"
@@ -539,6 +676,7 @@ def url_complete(url) -> str:
 
 
 def get_dict_value_in_path(data: dict, path: str | list, default=None):
+    """按点分路径或列表路径从嵌套字典中取值，缺失返回 default。"""
     if isinstance(path, str):
         path = path.split('.')
     inside = data

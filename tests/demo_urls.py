@@ -12,7 +12,7 @@ DEMO_GET_URLS: Final[tuple[tuple[str, str], ...]] = (
     ("video", "https://www.acfun.cn/v/ac4741185"),
     ("article", "https://www.acfun.cn/a/ac37416587"),
     ("album", "https://www.acfun.cn/a/aa6001205"),
-    ("bangumi", "https://www.acfun.cn/bangumi/aa5023295"),
+    ("bangumi", "https://www.acfun.cn/bangumi/aa6147910"),
     ("up", "https://www.acfun.cn/u/39088"),
     ("moment", "https://www.acfun.cn/moment/am2797962"),
     ("live", "https://live.acfun.cn/live/378269"),

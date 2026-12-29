@@ -1,5 +1,6 @@
 # coding=utf-8
-from .utils import json, httpx, Bs
+"""涂鸦页面（AcDoodle）对象。"""
+from .utils import json, Bs
 from .utils import AcSource, match1
 from ..exceptions import TingBuDong
 
@@ -7,19 +8,24 @@ __author__ = 'dolacmeo'
 
 
 class AcDoodle:
+    """AcFun 涂鸦页：解析页面 schema，提取视频、图片、文本、按钮与投票元素。"""
     raw_data = None
     doodle_title = None
-    doodle_video = list()
-    doodle_bg = list()
-    doodle_image = list()
-    doodle_text = list()
-    doodle_button = list()
     doodle_vote = None
     page_obj = None
 
     def __init__(self, acer, doodle_id: str):
         self.acer = acer
         self.doodle_id = doodle_id
+        self.raw_data = None
+        self.doodle_title = None
+        self.doodle_video = []
+        self.doodle_bg = []
+        self.doodle_image = []
+        self.doodle_text = []
+        self.doodle_button = []
+        self.doodle_vote = None
+        self.page_obj = None
         if self.doodle_id.endswith(".html"):
             self.doodle_id = self.doodle_id[:-5]
         self.loading()
@@ -29,14 +35,21 @@ class AcDoodle:
 
     @property
     def referer(self):
+        """涂鸦页面地址。"""
         return f"{AcSource.routes['doodle']}{self.doodle_id}.html"
 
     def loading(self):
-        page_req = httpx.get(self.referer)
+        """抓取涂鸦页面并解析 __schema__ 数据与各元素列表。"""
+        page_req = self.acer._request("GET", self.referer)
         self.page_obj = Bs(page_req.text, 'lxml')
         self.doodle_title = self.page_obj.select_one('title').text
         json_text = match1(page_req.text, r"(?s)__schema__\s*=\s*'(\{.*?\})';")
-        self.raw_data = json.loads(json_text.replace(r'\\"', r'\"'))
+        if json_text is None:
+            raise TingBuDong("涂鸦页面缺少 __schema__ 数据")
+        try:
+            self.raw_data = json.loads(json_text.replace(r'\\"', r'\"'))
+        except json.JSONDecodeError as exc:
+            raise TingBuDong("涂鸦页面 __schema__ 解析失败") from exc
         root_id = self.raw_data['app']['data']['rootContainer']
         main_block = None
         for item_id in self.raw_data[root_id]['data']['children']:
@@ -90,6 +103,7 @@ class AcDoodle:
         self.doodle_image = sorted(self.doodle_image, key=lambda x: x['raw']['values']['styles.offset-y']['value'])
 
     def vote_data(self) -> dict | None:
+        """获取涂鸦页投票数据，无投票返回 None。"""
         if self.doodle_vote is None:
             return None
         data = {
@@ -100,13 +114,14 @@ class AcDoodle:
             "sort": 1,
             "title": ""
         }
-        api_req = self.acer.client.post(AcSource.apis['doodle_vote'], json=data)
+        api_req = self.acer._request("POST", AcSource.apis['doodle_vote'], json=data)
         api_data = api_req.json()
         if api_data.get("result") != 1:
             raise TingBuDong(f"doodle_vote result={api_data.get('result')!r}")
         return api_data
 
     def comment_feed(self, pcursor: str | None = None) -> dict | None:
+        """分页获取涂鸦页评论数据。"""
         form = {
             "objectId": f"{self.doodle_id}",
             "pageSize": "10",
@@ -115,7 +130,7 @@ class AcDoodle:
             "kpn": "ACFUN_APP",
             "pcursor": pcursor or "",
         }
-        api_req = self.acer.client.post(AcSource.apis['doodle_comment'], data=form)
+        api_req = self.acer._request("POST", AcSource.apis['doodle_comment'], data=form)
         api_data = api_req.json()
         if api_data.get("result") != 1:
             raise TingBuDong(f"doodle_comment result={api_data.get('result')!r}")

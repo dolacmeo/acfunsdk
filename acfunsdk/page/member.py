@@ -1,12 +1,17 @@
 # coding=utf-8
+"""UP 主空间（AcUp）对象。"""
 from .utils import json, time, Bs
 from .utils import AcSource
-from ..exceptions import TingBuDong
+from ..exceptions import TingBuDong, need_login
+from .video import AcVideo
+from .article import AcArticle
+from .album import AcAlbum
 
 __author__ = 'dolacmeo'
 
 
 class AcUp:
+    """UP 主空间：资料、空间统计、投稿列表、关注关系与举报。"""
     resource_type = 5
     uid = None
     raw_data = None
@@ -23,38 +28,44 @@ class AcUp:
         self.uid = int(uid)
         self.raw_data = dict() if up_data is None else up_data
         self.acer = acer
-        self._get_acup()
+        if up_data is None:
+            self._get_acup()
 
     def _get_acup(self):
-        api_req = self.acer.client.get(AcSource.apis['userInfo'], params={"userId": self.uid})
-        if api_req.json().get('result') != 0:
+        api_req = self.acer._request("GET", AcSource.apis['userInfo'], params={"userId": self.uid})
+        api_data = api_req.json()
+        if api_data.get('result') != 0:
             self.is_404 = True
             return None
-        self.raw_data.update(api_req.json().get('profile', {}))
+        self.raw_data.update(api_data.get('profile', {}))
 
     @property
     def name(self):
+        """UP 主昵称。"""
         if self.is_404:
             return None
         return self.raw_data.get('userName', self.raw_data.get('name'))
 
     @property
     def avatar(self):
+        """UP 主头像地址。"""
         if self.is_404:
             return None
         return self.raw_data.get("headUrl")
 
     def __repr__(self):
-        return f"Acer([#{self.uid}] @{self.name})".encode(errors='replace').decode()
+        return f"AcUp([#{self.uid}] @{self.name})".encode(errors='replace').decode()
 
     @property
     def referer(self):
+        """UP 主空间地址。"""
         return f"{AcSource.routes['up']}{self.uid}"
 
     def loading(self):
+        """抓取 UP 主空间页并解析视频/文章/合辑与关注统计数。"""
         if self.is_404 is True:
             return None
-        page_req = self.acer.client.get(AcSource.routes['up'] + self.uid)
+        page_req = self.acer._request("GET", f"{AcSource.routes['up']}{self.uid}")
         self.page_obj = Bs(page_req.text, "lxml")
         self.video_count = self.page_obj.select_one(
             '.ac-space-contribute-list > .tags > li[data-index=video]').attrs['data-count']
@@ -68,13 +79,18 @@ class AcUp:
             '.tab-list > li[data-index=followed] > span').text
 
     def AcLive(self) -> object:
+        """返回该 UP 主的直播间对象 AcLiveUp。"""
         return self.acer.acfun.AcLiveUp(self.uid)
 
+    @need_login
     def follow_add(self, attention: bool | None = None):
-        return self.acer.follow_add(self.uid, attention)
+        """关注该 UP 主（attention 控制是否特别关注）。"""
+        return self.acer.follow.add(self.uid, attention)
 
+    @need_login
     def follow_remove(self):
-        return self.acer.follow_remove(self.uid)
+        """取消关注该 UP 主。"""
+        return self.acer.follow.remove(self.uid)
 
     def _get_data(self, viewer, page, limit, orderby) -> dict:
         viewers = ['video', 'article', 'album', 'following', 'followed']
@@ -95,12 +111,13 @@ class AcUp:
             param.update({"quickViewId": f"ac-space-{viewer}-list", "order": orderby})
         else:
             param.update({"quickViewId": f"ac-space-{viewer}-user-list"})
-        req = self.acer.client.get(AcSource.routes['up'] + self.uid, params=param)
+        req = self.acer._request("GET", f"{AcSource.routes['up']}{self.uid}", params=param)
         if not req.text.endswith("/*<!-- fetch-stream -->*/"):
             raise TingBuDong("空间页 ajax 响应缺少 fetch-stream 尾标")
         return json.loads(req.text[:-25])
 
     def video(self, page=1, limit=10, orderby='newest') -> list:
+        """分页获取 UP 主的视频列表。"""
         data = list()
         acer_data = self._get_data('video', page, limit, orderby)
         for item in Bs(acer_data.get('html', ''), 'lxml').select('a.ac-space-video'):
@@ -112,10 +129,11 @@ class AcUp:
                 'createTime': item.select_one('p.date').text.replace('/', '-'),
                 'user': self.raw_data
             }
-            data.append(self.acer.acfun.AcVideo(ac_num, infos))
+            data.append(AcVideo(self.acer, ac_num, infos))
         return data
 
     def article(self, page=1, limit=10, orderby='newest') -> list:
+        """分页获取 UP 主的文章列表。"""
         data = list()
         acer_data = self._get_data('article', page, limit, orderby)
         for item in Bs(acer_data.get('html', ''), 'lxml').select('.ac-space-article'):
@@ -125,15 +143,16 @@ class AcUp:
                 'dougaId': ac_num,
                 'user': self.raw_data
             }
-            data.append(self.acer.acfun.AcArticle(ac_num, infos))
+            data.append(AcArticle(self.acer, ac_num, infos))
         return data
 
     def album(self, page=1, limit=10, orderby='newest') -> list:
+        """分页获取 UP 主的合辑列表。"""
         data = list()
         acer_data = self._get_data('album', page, limit, orderby)
         for item in Bs(acer_data.get('html', ''), 'lxml').select('.ac-space-album'):
             ac_num = item.a.attrs['href'][5:]
-            data.append(self.acer.acfun.AcAlbum(ac_num))
+            data.append(AcAlbum(self.acer, ac_num))
         return data
 
     def _follow(self, key, page=1, limit=10, orderby='newest') -> list:
@@ -150,13 +169,16 @@ class AcUp:
         return data
 
     def following(self, page=1, limit=10, orderby='newest') -> list:
+        """分页获取 UP 主的关注列表。"""
         return self._follow("following", page, limit, orderby)
 
     def followed(self, page=1, limit=10, orderby='newest') -> list:
+        """分页获取 UP 主的粉丝列表。"""
         return self._follow("followed", page, limit, orderby)
 
     def report(self, crime: str, proof: str, description: str):
+        """举报该 UP 主。"""
         return self.acer.acfun.AcReport.submit(
-            self.referer, self.uid, self.resource_type,
+            self.referer, self.resource_type, self.uid,
             self.uid,
             crime, proof, description)

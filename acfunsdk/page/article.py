@@ -1,47 +1,60 @@
 # coding=utf-8
+"""文章（AcArticle）与文章流（AcWen）页面对象。"""
 from .utils import AcSource, AcDetail, not_404
+from ..exceptions import ShuiNi
 
 __author__ = 'dolacmeo'
 
 
 class AcArticle(AcDetail):
+    """文章详情：标题、标签、正文分段、封面、相关推荐与所属栏目。"""
 
-    def __init__(self, acer, rid: str | int):
+    def __init__(self, acer, rid: str | int, data: dict | None = None):
         if isinstance(rid, str) and rid.startswith('ac'):
             rid = rid[2:]
-        super().__init__(acer, 3, rid)
+        super().__init__(acer, 3, rid, data)
 
     @property
     def title(self):
+        """文章标题。"""
         if self.is_404:
             return self._msg['404']
         return self.raw_data.get('contentTitle', self.raw_data.get('title', ""))
 
     @property
     def tags(self):
+        """文章标签列表。"""
         if self.is_404:
             return self._msg['404']
         return self.raw_data.get('tagList', [])
 
     @property
     def contents(self):
+        """文章正文分段（parts）数据。"""
         if self.is_404:
             return self._msg['404']
         return self.raw_data.get('parts', [])
 
     @property
     def cover(self):
+        """文章封面图地址。"""
         if self.is_404:
             return None
         return self.raw_data.get("coverUrl")
 
     def __repr__(self):
-        user_name = self._up_name or self._up_uid
+        if self.is_404:
+            return f"AcArticle([ac{self.resource_id}]404)"
+        user_name = self._up_name or (str(self._up_uid) if self._up_uid is not None else "")
         user_txt = "" if len(user_name) == 0 else f" @{user_name}"
         return f"AcArticle([ac{self.resource_id}]{self.title}{user_txt})".encode(errors='replace').decode()
 
     @not_404
     def recommends(self, obj: bool = False) -> dict | None:
+        """获取相关推荐文章；obj=True 时返回 AcArticle 对象列表。"""
+        self._ensure_loaded()
+        if self.is_404 or self.page_obj is None:
+            raise ShuiNi("水逆 (你想要的并不存在)")
         articles = list()
         for item in self.page_obj.select('#main > section.area > .content > .fr > .contribution.weblog-item'):
             this_url = item.select_one('.contb-title a').attrs['href']
@@ -60,12 +73,14 @@ class AcArticle(AcDetail):
         return articles
 
     def AcWen(self) -> object | None:
+        """返回文章所属领域的 AcWen 文章流对象。"""
         if self.is_404:
             return None
         rid = self.raw_data.get("realm", {}).get("realmId")
         return AcWen(self.acer, [rid])
 
     def AcChannel(self) -> object | None:
+        """返回文章所属栏目的 AcChannel 对象。"""
         if self.is_404:
             return None
         cid = self.raw_data.get("channel", {}).get('id')
@@ -73,13 +88,13 @@ class AcArticle(AcDetail):
 
 
 class AcWen:
+    """文章流：按领域、排序方式与时间范围分页拉取文章。"""
     realmIds = None
     cursor = "first_page"
     sortType = "createTime"
     onlyOriginal = False
     timeRange = "all"
     limit = 10
-    article_data = list()
 
     def __init__(self, acer,
                  realmIds: list | None = None,
@@ -88,6 +103,7 @@ class AcWen:
                  onlyOriginal: bool = False,
                  limit: int = 10):
         self.acer = acer
+        self.article_data = []
         self.realmIds = realmIds
         if sortType not in ('createTime', 'lastCommentTime', 'hotScore'):
             raise ValueError(f"sortType 无效: {sortType!r}")
@@ -100,9 +116,11 @@ class AcWen:
 
     @property
     def referer(self):
+        """文章流页面地址。"""
         return f"{AcSource.routes['index']}/v/list63/index.htm"
 
     def feed(self, obj: bool = True) -> dict | None:
+        """拉取下一页文章；obj=True 时返回 AcArticle 列表，无更多或失败返回 None。"""
         if self.cursor == 'no_more':
             return None
         form_data = {
@@ -114,7 +132,7 @@ class AcWen:
         }
         if isinstance(self.realmIds, list):
             form_data['realmId'] = self.realmIds
-        api_req = self.acer.client.post(AcSource.apis['article_feed'], data=form_data)
+        api_req = self.acer._request("POST", AcSource.apis['article_feed'], data=form_data)
         api_data = api_req.json()
         if api_data.get('result') == 0:
             self.cursor = api_data.get('cursor')
@@ -126,5 +144,6 @@ class AcWen:
         return None
 
     def clean_cache(self) -> bool:
+        """清空已缓存的文章数据。"""
         self.article_data = list()
         return True

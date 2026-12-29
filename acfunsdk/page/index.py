@@ -1,11 +1,16 @@
 # coding=utf-8
+"""主站首页（AcIndex）与首页区块（AcPagelet）对象。"""
+import logging
 from .utils import json, time, Bs, Tag
 from .utils import AcSource, match1, get_page_pagelets, match_info, url_complete
+from .video import AcVideo
+from .article import AcArticle
 
 __author__ = 'dolacmeo'
 
 
 class AcPagelet:
+    """首页区块：把页面/接口返回的 pagelet 数据解析为字典或对象结构。"""
     pagelet_raw = None
     pagelet_id = None
     pagelet_obj = None
@@ -128,7 +133,7 @@ class AcPagelet:
         if obj is True:
             return dict(
                 slider=[self.acer.acfun.AcImage(s['image'], s['link'], s['title']) for s in data['slider']],
-                items=[self.acer.acfun.AcVideo(v['mediaid'], dict(title=v['title'])) for v in data['items']]
+                items=[AcVideo(self.acer, v['mediaid'], dict(title=v['title'])) for v in data['items']]
             )
         return data
 
@@ -160,7 +165,7 @@ class AcPagelet:
             return dict(
                 ad=self.acer.acfun.AcImage(data['ad']['image'], f"{data['ad']['url']}", data['ad']['title']),
                 items=[
-                    self.acer.acfun.AcVideo(v['mediaid'], dict(
+                    AcVideo(self.acer, v['mediaid'], dict(
                         title=v['title'], user=dict(id=v['up_url'][3:], name=v['up'])))
                     for v in videos
                 ]
@@ -248,14 +253,14 @@ class AcPagelet:
             obj_data = dict(d1=list(), d3=list(), d7=list(), article=dict())
             for rank in ['d1', 'd3', 'd7']:
                 obj_data[rank] = [
-                    self.acer.acfun.AcVideo(
-                        v['mediaid'], dict(title=v['title'], user=dict(id=v['up_url'][3:], name=v['up'])))
+                    AcVideo(
+                        self.acer, v['mediaid'], dict(title=v['title'], user=dict(id=v['up_url'][3:], name=v['up'])))
                     for v in data[rank]
                 ]
             for tab_name in data['article'].keys():
                 obj_data['article'][tab_name] = [
-                    self.acer.acfun.AcArticle(
-                        a['mediaid'],
+                    AcArticle(
+                        self.acer, a['mediaid'],
                         dict(title=a['title'], user=dict(id=a.get('up_url', '   ')[3:], name=a.get('up', ''))))
                     for a in data['article'][tab_name]['article']
                 ]
@@ -274,7 +279,7 @@ class AcPagelet:
                 'channel': self.acer.get(data['url']),
                 'icon': self.acer.acfun.AcImage(data['icon'], data['url'], f"{data['title']}_icon")
             })
-        for i, day in enumerate(self.pagelet_obj.select('.area-left .column-list .time-block')):
+        for day in self.pagelet_obj.select('.area-left .column-list .time-block'):
             day_list = list()
             for bangumi in day.select('.time-block .list-item'):
                 if 'has-img' in bangumi.attrs['class']:
@@ -374,7 +379,7 @@ class AcPagelet:
             obj_data = dict(d1=list(), d3=list(), d7=list())
             for k in obj_data.keys():
                 obj_data[k] = [
-                    self.acer.acfun.AcVideo(v['mediaid'], dict(title=v['title']))
+                    AcVideo(self.acer, v['mediaid'], dict(title=v['title']))
                     for v in data['rank'][k]
                 ]
             return dict(rank=obj_data)
@@ -407,7 +412,7 @@ class AcPagelet:
             if infos is not None:
                 v_data.update(infos)
             if obj is True:
-                data['items'].append(self.acer.acfun.AcVideo(v_data['mediaid'], dict(title=v_data['title'])))
+                data['items'].append(AcVideo(self.acer, v_data['mediaid'], dict(title=v_data['title'])))
             else:
                 data['items'].append(v_data)
         data.update(self._index_pagelet_left_info(obj))
@@ -457,9 +462,11 @@ class AcPagelet:
         return data
 
     def to_dict(self, obj=False) -> dict | None:
+        """把当前 pagelet 解析为字典或对象（obj=True），解析失败返回 None。"""
         try:
             return self._to_dict_impl(obj)
-        except (AttributeError, KeyError, TypeError, IndexError, json.JSONDecodeError):
+        except (AttributeError, KeyError, TypeError, IndexError, json.JSONDecodeError) as exc:
+            logging.warning("AcPagelet %s 解析失败: %r", self.pagelet_id, exc)
             return None
 
     def _to_dict_impl(self, obj=False) -> dict | None:
@@ -474,6 +481,7 @@ class AcPagelet:
 
 
 class AcIndex:
+    """主站首页：获取页面 pagelet 列表，按区块名取数据并列出导航栏目。"""
     pagelets_from_page = [
         "pagelet_banner",  # banner
         "pagelet_navigation",  # 导航栏
@@ -498,18 +506,17 @@ class AcIndex:
         "pagelet_fishpond",  # 鱼塘
         "pagelet_sport",  # 体育
     ]
-    index_obj = None
-    index_pagelets = []
-
     def __init__(self, acer=None):
         self.acer = acer
+        self.index_obj = None
+        self.index_pagelets = []
         self._get_index()
 
     def __repr__(self):
         return "AcIndex(AcFun弹幕视频网)"
 
     def _get_index(self):
-        page_req = self.acer.client.get(AcSource.routes['index'])
+        page_req = self.acer._request("GET", AcSource.routes['index'])
         self.index_obj = Bs(page_req.text, 'lxml')
         self.index_pagelets = get_page_pagelets(self.index_obj)
 
@@ -523,7 +530,9 @@ class AcIndex:
                     datas[data['id']] = data
                 except (json.JSONDecodeError, KeyError, TypeError):
                     continue
-        datas['footer'] = self.index_obj.select_one('#footer')
+        footer = self.index_obj.select_one('#footer')
+        if footer is not None:
+            datas['footer'] = footer
         if isinstance(area, str):
             return datas.get(area)
         return datas
@@ -535,18 +544,20 @@ class AcIndex:
             "pagelets": area, "reqID": 0, "ajaxpipe": 1,
             "t": str(time.time_ns())[:13]
         }
-        req = self.acer.client.get(AcSource.routes['index'] + '/', params=param)
+        req = self.acer._request("GET", AcSource.routes['index'] + '/', params=param)
         if req.text.endswith("/*<!-- fetch-stream -->*/"):
             return json.loads(req.text[:-25])
         return req.json()
 
     def nav_list(self) -> list:
+        """返回导航中的栏目 AcChannel 对象列表。"""
         navs = list()
         for cid in self.acer.acfun.nav_data.keys():
             navs.append(self.acer.acfun.AcChannel(cid))
         return navs
 
     def get(self, area: str, obj=False):
+        """按区块名获取首页区块数据；obj=True 时返回资源对象结构。"""
         if area != 'footer' and not area.startswith("pagelet_"):
             area = "pagelet_" + area
         if area in self.pagelets_from_page:

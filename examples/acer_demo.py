@@ -25,8 +25,8 @@ print(demo_article)
 # 合  集: https://www.acfun.cn/a/aa6001205
 demo_album = acer.get("https://www.acfun.cn/a/aa6001205")
 print(demo_album)
-# 番  剧: https://www.acfun.cn/bangumi/aa5023295
-demo_bangumi = acer.get("https://www.acfun.cn/bangumi/aa5023295")
+# 番  剧: https://www.acfun.cn/bangumi/aa6147910
+demo_bangumi = acer.get("https://www.acfun.cn/bangumi/aa6147910")
 print(demo_bangumi)
 # 个人页: https://www.acfun.cn/u/39088
 demo_up = acer.get("https://www.acfun.cn/u/39088")
@@ -61,10 +61,10 @@ print(demo_doodle)
 # 清空用户浏览历史
 # acer.history_del_all()  # 空 全部;1,2 视频;3 文章
 # 其他功能不建议使用，仅供内部调用
-# acer.update_token()
-# acer.throw_banana()
-# acer.like_add()
-# acer.like_delete()
+# acer.update_token(data)
+# acer.throw_banana(rtype, rid, count)
+# acer.like_add(otype, oid)
+# acer.like_delete(otype, oid)
 
 # acer 可用属性
 # acer.did

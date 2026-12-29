@@ -35,7 +35,7 @@ def acfun_authenticated_username(
         pytest.skip(
             "Set ACFUNSDK_TEST_LOADING to the cookie basename "
             "(e.g. dolacmeo@qq.com for dolacmeo@qq.com.cookies). "
-            "Optional: ACCFUNSDK_TEST_COOKIE_DIR points to the folder containing that file.",
+            "Optional: ACFUNSDK_TEST_COOKIE_DIR points to the folder containing that file.",
         )
     cookie = acfun_cookie_dir / f"{acfun_loading_username}.cookies"
     if not cookie.is_file():

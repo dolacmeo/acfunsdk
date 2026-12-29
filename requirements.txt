@@ -1,4 +1,5 @@
-httpx>=0.27
-lxml>=5.3
-beautifulsoup4>=4.12
-packaging>=24
+httpx>=0.29.0
+lxml>=6.2.1
+beautifulsoup4>=4.15.0
+packaging>=26.4
+brotli>=1.2.1

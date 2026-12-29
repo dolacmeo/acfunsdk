@@ -4,7 +4,8 @@
 - 分支：`develop-ws`
 - 日期：2026-12-29
 - 目标版本：`0.10.0`
-- 参考实现：[dolaCmeo/acfunsdk-ws](https://github.com/dolaCmeo/acfunsdk-ws) `v0.1.4`（2022-10-10）
+- 旧实现参考：[dolaCmeo/acfunsdk-ws](https://github.com/dolaCmeo/acfunsdk-ws) `v0.1.4`（2022-10-10）
+- 最新参考：[wpscott/AcFunDanmaku](https://github.com/wpscott/AcFunDanmaku) `v3.0.0`（2026-12-14）
 
 ## 1. 目标与约束
 
@@ -39,11 +40,13 @@
 | `protos/` + `models/` | 492 个 `.proto`、492 个 `_pb2.py`；IM 410 个、Live 82 个 | 总计约 0.79 MB / 1004 个文件；`protos/` 是运行时不需要的源文件；当前无重复完全限定符号 |
 | `docs/` | 直播协议流程、mkey 资料、2418 条 2020 年抓包（`ws.json`） | 抓包时间较久，只能作参考/夹具来源，不能直接作为当前服务端断言；不提交 1 MB 原件 |
 
+> 说明：以上是旧 `acfunsdk-ws` 的能力清单。最新 `AcFunDanmaku v3.0.0` 已对协议、端点和 IM 行为做了多处更新，新实现以 2.4 的采纳结论为准。
+
 ### 2.2 当前项目接入点
 
 - 认证：登录态 `tokens` 有 `ssecurity`、`api_st`、`api_at`；访客有 `userId`、`ssecurity`、`visitor_st`；`did`、`uid`、`is_logined` 已有。见 `acfunsdk/base.py` 的 `_get_personal()`、`uid`、`update_token()`。
 - 直播：`AcLiveUp.live`（`LiveItem`）已有 `liveId`、`availableTickets`、`enterRoomAttach`、`is_open`；`AcLiveUp.raw_data` 有 `createTime`；`gift_list()` 已有。见 `acfunsdk/page/live.py`。
-- 地址：`AcSource.websocket_links` 已有 4 个 WSS 地址；`AcSource.apis['im_image_upload']` 已存在。见 `acfunsdk/source.py`。
+- 地址：`AcSource.websocket_links` 当前有 4 个混合 WSS 地址（含 kwaizt）；最新参考使用 `ws1/ws2/ws3.kuaishouzt.com` 依次尝试。`AcSource.apis['im_image_upload']` 已存在。见 `acfunsdk/source.py`。
 - 工厂：`AcFun`（`acer.acfun`）已有 `AcLiveUp`、`AcLive` 等工厂方法；适合新增 `AcIM()`，直播入口适合挂到 `AcLiveUp.watch()`。
 - 生命周期：`Acer.close()` / 上下文管理器已有，目前只关闭 `httpx.Client`；决定由 `Acer.close()` / `logout()` 联动关闭其创建的活跃 WS 会话。
 - 测试与 CI：现有离线测试使用 `httpx.MockTransport`/monkeypatch；CI 覆盖 Python 3.10–3.14；`mypy` 只检查配置的子集；`ruff` 检查 `acfunsdk tests examples`。
@@ -56,7 +59,22 @@
 3. **连接生命周期不完整**：`run_forever()` 阻塞在 `enter_room()` 调用链中；`AcWebSocket.tasks/commands`、`AcLiveReader.status/notices/temps` 为类级共享；心跳回调里 `time.sleep(4)`；`ZtLiveScTicketInvalid` 未处理；用 `past_time` 判断进房，可能对未开播房间也建立连接。
 4. **IM 只是发包壳子**：`AcIM.reader` 为 `pass`，6 个方法无法拿到解析后的响应，也没有推送事件；`im_send_image` 固定 300×300 尺寸。
 5. **封装问题**：`models/Im/__init__.py`、`models/Live/__init__.py` 修改 `sys.path`；pb2 使用扁平 `import X_pb2`；WSS/上传地址重复硬编码；`sessKey` 写回 `acer.tokens`；没有测试/示例/CI；vendored `blackboxprotobuf` 无许可头且含硬编码的 `acfun.libs...` 模块路径。
-6. **真实直播 spike（2026-12-29，参考代码 + Python 3.10 + 原 pin）**：成功进入一个当前开播直播间并收到 4 条 `ZtLiveScStateSignal` 推送（`CommonStateSignalDisplayInfo`、`CommonStateSignalTopUsers`、`AcfunStateSignalDisplayInfo` 等）后关闭。说明直播握手/推送链路当前仍可用；IM 响应命令/类型尚未用登录态验证，需在阶段 0/3 前验证。
+6. **真实直播 spike（2026-12-29，旧参考代码 + Python 3.10 + 原 pin）**：成功进入一个当前开播直播间并收到 4 条 `ZtLiveScStateSignal` 推送（`CommonStateSignalDisplayInfo`、`CommonStateSignalTopUsers`、`AcfunStateSignalDisplayInfo` 等）后关闭。说明直播握手/推送链路当前仍可用；IM 响应命令/类型尚未用登录态验证，需在阶段 0/3 前验证。
+
+### 2.4 最新 AcFunDanmaku v3.0.0 对照与采纳结论
+
+最新参考仓库已更新到 `v3.0.0`（2026-12-14），相比 2022 年的 `acfunsdk-ws` 有以下关键变化。新实现以本节结论为准，旧 ws 仅作为待迁移能力清单。
+
+| 主题 | 最新参考实现（AcFunDanmaku v3.0.0） | 对计划的采纳/修订 |
+| --- | --- | --- |
+| 传输 | 直播与 IM 均走 klink WebSocket；`ws1/ws2/ws3.kuaishouzt.com` 依次尝试；WebSocket 每条二进制消息就是一个完整帧；直播不再走 TCP；WebSocket 层 `KeepAliveInterval=0`，以协议心跳为主 | 端点改为 `ws1/ws2/ws3.kuaishouzt.com` 顺序回退；`Origin` 改为 `https://live.acfun.cn`；`User-Agent` 为 `kuaishou 1.9.0.200`；关闭默认 WS ping；不实现 TCP |
+| 握手 | WS 直接 `Basic.Register`，没有 `Basic.Handshake`（仅已移除的 TCP 使用）；直播 Register 成功后发 KeepAlive + EnterRoom；IM Register 成功后发 ClientConfigGet + Message.Session | 直播不再以 ClientConfigGet 为进房前置；IM 注册后自动拉会话列表；握手步骤按角色区分 |
+| 身份 | 直播：KPN `ACFUN_APP.LIVE_MATE`、KPF `WINDOWS_PC`、SubBiz `mainApp`；IM：KPN `ACFUN_APP`、KPF `PC_WEB`、SubBiz 空、AppId 0；`sdkVersion=2.13.11-rc.2`、`linkVersion=2.13.8`；IM deviceId 为稳定的 `web_`+SHA256(机器\|用户) 前16 | 身份参数配置化；默认采用最新参考值，阶段 0 用真实访客 A/B 验证旧 KPN（本次 spike 已验证旧值可用）与最新值；IM 稳定 did 由适配器提供（现有 `Acer.did` 需确认是否稳定） |
+| 帧/加密 | magic `ABCD0001` + header/payload 长度；校验 header/payload 长度与 `decodedPayloadLen`；AES-CBC/PKCS7；service token 按 UTF-8 原样发送，不 base64 解码；`ssecurity` base64 解码为密钥；gzip 解压上限 8 MiB | 采纳全部校验；gzip 设置 8 MiB 上限；接收固定解析 DownstreamPayload、发送固定 UpstreamPayload，不再用 `seqId`/`flags` 猜方向；`flags` 仅保留字段 |
+| 协议树 | 493 个 proto（411 IM + 82 Live）；新增 `OriginalImage.proto`；15 个文件有更新，包括 `RegisterResponse`（字段 9/10 是采样率、字段 11 才是 `accessPointsConfigWs`）、`ImcMessageType`（新增 HTML_TEXT=16、TEMPLATE_MESSAGE_PLACE_HOLDER=102）、直播时间/序号字段改 `uint64/uint32`、`ZtLiveScStatusChanged` 枚举改名 | 使用最新参考的 proto 树（493 个）重新生成，不沿用旧 ws 的 492 个；旧 `RegisterResponse_pb2` 会把字段 9 当 WS 地址，属于必须修复的协议偏差 |
+| 直播流程 | 每个 Push（含 status/ticket/unknown）都回空 Push Ack：`PacketHeader.seqId` 回显收到的 seqId，`UpstreamPayload.seqId` 保持当前值、不递增；心跳定时器间隔取 EnterRoomAck（缺省 10s），`HeartbeatSeqId % 5 == 4` 时发 KeepAlive；关闭/终态发 UserExit + Unregister；ticket 失效轮换下一张并重新 EnterRoom | 采纳；Push Ack 的 payload seq 语义按最新实现修正（仅 header 回显、不新增 seq）；关闭增加 UserExit；ticket 循环轮换，连续失败再 refresh/终止；直播自动重连是计划新增能力，参考项目未实现，默认开启但可关闭 |
+| IM 流程 | 独立 socket；Register 后 ClientConfigGet + Message.Session（categoryId=0）；会话列表为空时带显式空 SyncCookie 重试一次；PullOld 默认 20 条；Push.Message 解析；`Push.Sesssion`（服务端三 s 拼写）、`Push.SyncSession`、`Push.DataUpdate`、`Push.Message.PassThrough`、`Push.Channel.*`、`Push.Group.*` 暴露为未处理推送；未知 contentType 暴露事件，PlaceHolder 跳过；会话归属 `fromUid==self?toUid:fromUid`；重连 2/4/8/16/32 秒、最多 5 次；LoginRequired/Disabled 不重连 | 采纳接收/会话/重连/状态语义；`AcIM` 注册后自动发 ClientConfigGet + Message.Session，缓存 sessions；保留旧 `im_pull_message(count=10)` 默认，另提供最新参考的 20 默认别名；保留目标项目的 6 个方法，其中发送/图片上传最新参考未实现，需按旧协议实现并单独验证 |
+| 其他 | 最新参考新增二维码登录、用户资料缓存、通知轮询/角标、NativeAOT 等，不属于目标 ws 项目 | 不纳入本期范围，仅确认不影响 WS 集成 |
 
 ## 3. 范围与旧能力映射
 
@@ -70,9 +88,11 @@
 | `AcLiveDanmaku` | `enter_room(uid, log_path)`；`log_file_path/live_reader/live_obj` | `acfunsdk.ws.AcLiveDanmaku` + `watch(log_path=...)` | 保留评论过滤与 `{uid}_{createTime}.log` 命名；`createTime` 来自 `AcLiveUp.raw_data`；与 `watch(log_path)` 共用同一实现 |
 | `AcLiveReader` | 配置项 `filters/output_temp/type_name/time_tans/userid_only/gift`；`status/notices/temps` | `acfunsdk.ws.AcLiveReader` | 保留配置项与格式化结果；改为实例隔离；`RichText` 保留为原始 `LiveEvent`，不冒充旧 Reader 会格式化 |
 | `AcIM` | `AcIM(acer, ws_links=None)`；6 个 `im_*` 方法；`reader` | `AcFun.AcIM()` + `acfunsdk.ws.AcIM` | 保留旧方法名与参数；补充响应关联、错误、推送事件和返回解析结果；`reader` 兼容回调 |
-| `ProtosMaker` | `BasicRegister_Request`、`ClientConfigGet_Request`、`KeepAlive_Request`、`Unregister_Request`、`BasicPing_Request`、`MessageSession_Request`、`SessionCreate_Request`、`SessionRemove_Request`、`UserGroupList_Request`、`MessagePullOld_Request`、`Message_Request`、`MessageContent_Request`、`MessageImage_Request`、`ZtLiveInteractive_CsCmd`、`ZtLiveCsEnterRoom_Request`、`ZtLiveCsHeartbeat_Request`、`ZtLiveInteractiveMessage_Request` | `acfunsdk.ws.codec.ProtosMaker` | 保留全部现有 Request 方法；`ZtLiveCsUserExit` proto 保留但原项目未使用，不新增业务入口；移除旧依赖与 `pyext` 类型判断 |
+| `ProtosMaker` | `BasicRegister_Request`、`ClientConfigGet_Request`、`KeepAlive_Request`、`Unregister_Request`、`BasicPing_Request`、`MessageSession_Request`、`SessionCreate_Request`、`SessionRemove_Request`、`UserGroupList_Request`、`MessagePullOld_Request`、`Message_Request`、`MessageContent_Request`、`MessageImage_Request`、`ZtLiveInteractive_CsCmd`、`ZtLiveCsEnterRoom_Request`、`ZtLiveCsHeartbeat_Request`、`ZtLiveInteractiveMessage_Request` | `acfunsdk.ws.codec.ProtosMaker` | 保留全部现有 Request 方法；新增最新参考使用的 `ZtLiveCsUserExit` 请求；移除旧依赖与 `pyext` 类型判断 |
 | 旧子模块导入 | `acfunsdk_ws.acws`、`.aclive`、`.acim`、`.reader`、`.models.utils` | 旧包 shim | 旧仓库过渡版本覆盖顶层与子模块导入路径并标 deprecated；本仓库不维护旧路径 |
 | `ws.json` | 2418 条 2020 抓包 | 测试夹具/参考 | 不提交原件；如使用，仅裁剪少量非敏感帧并注明来源；优先使用合成帧 |
+
+> 协议定义以最新 `AcFunDanmaku v3.0.0` 的 493 个 proto 为准（含 `OriginalImage`、`ImcMessageType` 新值、`RegisterResponse` 字段修正、直播 `uint64/uint32` 字段）；旧 ws 的 492 个 proto 不再作为生成基线。
 
 ### 3.2 范围边界
 
@@ -121,10 +141,10 @@ websocket-client + pycryptodome + protobuf + filetype
 ### 4.2 模块职责
 
 - `auth.py`：定义 `WsAuth`（`uid:int`、`did`、`is_logined`、`ssecurity`、`visitor_st`、`api_st`）和 `RoomSnapshot`；不修改 `Acer` 状态。
-- `codec.py`：纯编解码；保留 `ProtosMaker` 名称；包含 `encode/decode`、AES、帧头、gzip、`ProtosMap`；不访问网络、不启动线程。`decode` 使用 `PacketHeader.flags & kDirMask` 判断 Upstream/Downstream，不按当前 `seqId` 猜测；校验 magic `abcd0001`、header/payload 长度、截断/尾随字节；支持 encryptionMode 0/1/2；`encodingType` 为 LZ4（不支持）时保留原始 payload/报明确错误。Repeated 字段按通用迭代处理，不依赖 `RepeatedScalarFieldContainer`/`pyext` 类型。未知消息保留原始 payload（base64），vendored `blackboxprotobuf` 仅在许可确认后启用。
-- `connection.py`：通用连接管理；`connect()` 完成 WebSocket 连接和 `Basic.Register -> Basic.ClientConfigGet -> Basic.KeepAlive` 握手；`request(command, payload, response_type=...)` 按 `(seqId, expected_command)` 等待响应；`send(command, payload)` 发送不等待；`send_ack(seq_id, command, payload)` 使用指定 seqId 发送、不分配新 seqId；接收循环分发响应/推送/直播 Ack。保留 `on_ping -> Basic.Ping`、`on_pong -> KeepAlive`（注册完成后）的补充行为；`origin` 默认 `live.acfun.cn`，允许构造参数覆盖；`ping_interval=10`、`ping_timeout=5` 可配置；支持注入 clock/sleep/WebSocket 工厂以便测试。
-- `live.py`：`LiveSession` 为直播主入口；处理进房、EnterRoomAck、心跳定时、**每个直播推送的显式 Ack**、`ZtLiveScTicketInvalid` 轮换、`ZtLiveScStatusChanged`；把原始信号解析为 `LiveEvent` 并放入事件队列。
-- `im.py`：`AcIM` 为 IM 主入口；实现 6 个方法；`Message.Session`、`Session.Create`、`Message.PullOld`、`Message.Send`、`Message.SessionRemove` 的响应关联；`Push.Message` 进入事件队列；文本/图片内容编解码；图片上传走注入的 `ImageUploader`；`clientSeqId` 使用唯一单调值。
+- `codec.py`：纯编解码；保留 `ProtosMaker` 名称；包含 `encode/decode`、AES、帧头、gzip、`ProtosMap`；不访问网络、不启动线程。接收固定解析 `DownstreamPayload`、发送固定构造 `UpstreamPayload`，不再用 `seqId` 或 `flags` 猜方向；校验 magic `ABCD0001`、header/payload 长度、`decodedPayloadLen`、截断/尾随字节；支持 encryptionMode 0/1/2；service token 按 UTF-8 原样发送，`ssecurity` base64 解码为密钥；gzip 解压上限 8 MiB；`encodingType` 为 LZ4（不支持）时保留原始 payload/报明确错误。Repeated 字段按通用迭代处理，不依赖 `RepeatedScalarFieldContainer`/`pyext` 类型。未知消息保留原始 payload（base64），vendored `blackboxprotobuf` 仅在许可确认后启用。使用最新 `AcFunDanmaku v3.0.0` 的 proto 树（493 个，含 `RegisterResponse` 字段 11 修正与直播 `uint64/uint32` 字段）。
+- `connection.py`：通用连接管理；`connect()` 完成 WebSocket 连接和按角色区分的握手：直播 `Basic.Register -> KeepAlive -> EnterRoom`，IM `Basic.Register -> Basic.ClientConfigGet -> Message.Session`；WS 直接 Register，无 Handshake；`request(command, payload, response_type=...)` 按 `(seqId, expected_command)` 等待响应；`send(command, payload)` 发送不等待；`send_ack(seq_id, command, payload)` 使用指定 header seqId 发送、不分配新 seqId；接收循环分发响应/推送/直播 Ack。关闭默认 WebSocket ping（协议心跳为主）；`origin` 默认 `https://live.acfun.cn`，`User-Agent` 为 `kuaishou 1.9.0.200`，允许构造参数覆盖；端点按 `ws1/ws2/ws3.kuaishouzt.com` 顺序回退；支持注入 clock/sleep/WebSocket 工厂以便测试。
+- `live.py`：`LiveSession` 为直播主入口；处理进房、EnterRoomAck、心跳定时、**每个直播推送的显式 Ack**、`ZtLiveScTicketInvalid` 轮换、`ZtLiveScStatusChanged`；把原始信号解析为 `LiveEvent` 并放入事件队列；关闭/终态发送 `UserExit` + `Unregister`。
+- `im.py`：`AcIM` 为 IM 主入口；实现 6 个方法；`Message.Session`、`Session.Create`、`Message.PullOld`、`Message.Send`、`Message.SessionRemove` 的响应关联；`Push.Message` 进入事件队列；`Push.Sesssion`（服务端三 s 拼写）等未处理推送、未知 contentType 以事件暴露而非吞掉；文本/图片内容编解码；图片上传走注入的 `ImageUploader`；`clientSeqId` 使用唯一单调值；注册后自动 `ClientConfigGet + Message.Session`，会话列表为空时带显式空 SyncCookie 重试一次。
 - `reader.py`：`AcLiveReader` 实例化后持有自己的 `status/notices/temps/gift_data/filters/config`；输出格式化字符串；可独立用于原始事件列表。
 - `exceptions.py`：`WSError`（基类）、`WSConnectionError`、`WSClosed`、`WSTimeoutError`、`WSProtocolError`、`WSRemoteError`。
 - `__init__.py`：导出 `LiveSession`、`LiveEvent`、`IMEvent`、`AcLiveRoom`、`AcLiveScreen`、`AcLiveDanmaku`、`AcLiveReader`、`AcIM`、`AcWebSocket`、`ProtosMaker`、`WsAuth`、`RoomSnapshot`、异常类；不导入 `Acer`/页面类。
@@ -138,16 +158,16 @@ websocket-client + pycryptodome + protobuf + filetype
 
 ### 4.4 连接、Ack、心跳与生命周期契约
 
-- **启动**：`AcLiveUp.watch()` 只构造 `LiveSession`（不连接）；`with live.watch() as room:` 的 `__enter__` 调用 `start()`，等待 EnterRoomAck 后返回；`start(timeout=...)` 握手/进房失败直接抛 `WSConnectionError`/`WSProtocolError`。`events()` 在未启动时自动 `start()`。
-- **状态属性**：`connected` 表示 WebSocket 注册/ClientConfigGet 完成；`is_open` 表示 EnterRoomAck 已收到且会话未关闭。
+- **启动**：`AcLiveUp.watch()` 只构造 `LiveSession`（不连接）；`with live.watch() as room:` 的 `__enter__` 调用 `start()`，等待 EnterRoomAck 后返回；`start(timeout=...)` 握手/进房失败直接抛 `WSConnectionError`/`WSProtocolError`。`AcIM.start()` 等待 Register 完成；注册成功后自动 `ClientConfigGet + Message.Session`，首次会话列表到达后 `ready=True`。`events()` 在未启动时自动 `start()`。
+- **状态属性**：直播 `connected` 表示 Register 完成；`is_open` 表示 EnterRoomAck 已收到且会话未关闭；IM `connected` 表示 Register 完成，`ready` 表示首次会话列表已到达。
 - **正常结束**：`close()` 后 `events()` 迭代器正常结束（StopIteration）；`LIVE_CLOSED`/`LIVE_BANNED`/ticket 耗尽等终态先产出 `status` 事件再正常结束。**异常结束**：不可恢复错误产出 `error` 事件后抛 `WSError` 子类；自动重连期间继续产出 `status` 事件，不结束迭代器。
-- **关闭**：`close()` 停止定时器、发送 Unregister（尽力而为）、关闭 WebSocket、唤醒所有 pending（抛 `WSClosed`）和阻塞的 `events()`；`join(timeout)` 等待读取/分发线程退出。
+- **关闭**：`close()` 停止定时器；直播尽力发送 `UserExit` + `Unregister`，IM 尽力发送 `Unregister`；关闭 WebSocket、唤醒所有 pending（抛 `WSClosed`）和阻塞的 `events()`；`join(timeout)` 等待读取/分发线程退出。
 - **线程**：读取线程只做协议处理/入队，不执行用户代码。`events()` 由调用线程消费；若传入 `on_event`，由独立 dispatcher 线程消费并调用；`on_event` 与 `events()` 二选一（同时使用抛 `ValueError`）。回调异常捕获并记录，不杀死 dispatcher。
 - **队列**：默认无界（`max_queue_size=0`）；可配置正数上限，满时丢弃最旧事件、递增 `dropped_events` 并产生（限频）`WSBackpressure` 状态事件，不阻塞读取线程。`log_path` 由会话内部日志队列处理，可与 `events()`/`on_event` 并用。
-- **推送 Ack（P0）**：每收到一个 `Push.ZtLiveInteractive.Message`，由 `live.py` 负责恰好回一次空 `Push.ZtLiveInteractive.Message`，使用连接层的 `send_ack(received_seq_id, ...)`；`PacketHeader.seqId` 和 `UpstreamPayload.seqId` 都回显收到的 seqId，不分配新 seqId，不递增连接 seqId。解析失败也保留 raw 并尽量回 Ack；心跳 Ack 不触发 Push Ack；非直播推送不误 Ack。
-- **心跳**：EnterRoomAck 读取 `heartbeatIntervalMs`（缺失/<=0 回退 10 秒）；按定时器发送心跳；`HeartbeatSeqId % 5 == 4` 时发送 KeepAlive（使用新 seqId）；心跳 Ack 只更新健康状态/安排下一次；若连续超时（如 `heartbeatIntervalMs * 2 + 5s`，可配置）无 Ack，判定连接不健康并触发重连。保留 `on_ping -> Basic.Ping`、`on_pong -> KeepAlive` 的补充行为；不在接收回调里 sleep。
-- **重连**：指数退避（基准 1s、上限 30s、带抖动），WSS 端点轮换（从 `AcSource.websocket_links` 随机起点后轮转）；网络断线重连后通过 `RoomProvider.refresh()` 刷新 `liveId/tickets/enterRoomAttach`，失败则用现有票重试；`ZtLiveScTicketInvalid` 先轮换 `availableTickets` 下一张并重新 EnterRoom，票耗尽后 `refresh()`；`reconnectCount` 递增并带上 `lastErrorCode`；`LIVE_CLOSED`/`LIVE_BANNED` 停止重连。IM 重连后重新注册，pending 请求按失败处理。
-- **Ack 与错误**：`DownstreamPayload.errorCode/errorMsg`、`ZtLiveCsCmdAck.errorCode/errorMsg` 映射为 `WSRemoteError`（保留 code/message/command/seq）；只有 `seqId` 与期望 `command` 同时匹配才完成 pending，同 seqId 不同 command 记录协议异常；超时抛 `WSTimeoutError`；`Message.Send` 超时**不自动重发**（避免重复消息）。
+- **推送 Ack（P0，按最新参考修正）**：每收到一个 `Push.ZtLiveInteractive.Message`（包括 status/ticket/unknown），由 `live.py` 负责恰好回一次空 `Push.ZtLiveInteractive.Message`，使用连接层的 `send_ack(received_seq_id, ...)`；`PacketHeader.seqId` 回显收到的 seqId，`UpstreamPayload.seqId` 保持当前值、不分配新 seqId、不递增连接 seqId（与最新 `PushMessageResponse` 一致）。解析失败也保留 raw 并尽量回 Ack；心跳 Ack 不触发 Push Ack；非直播推送不误 Ack。
+- **心跳**：EnterRoomAck 读取 `heartbeatIntervalMs`（缺失/<=0 回退 10 秒）；按定时器发送心跳；`HeartbeatSeqId % 5 == 4` 时发送 KeepAlive（使用新 seqId）；心跳 Ack 只更新健康状态/安排下一次；若连续超时（如 `heartbeatIntervalMs * 2 + 5s`，可配置）无 Ack，判定连接不健康并触发重连。关闭 WebSocket 层 ping（最新参考 `KeepAliveInterval=0`，协议心跳为主）；不在接收回调里 sleep。
+- **重连**：直播自动重连是计划新增能力（最新参考未实现），指数退避（基准 1s、上限 30s、带抖动），端点按 `ws1/ws2/ws3.kuaishouzt.com` 顺序轮换；网络断线重连后通过 `RoomProvider.refresh()` 刷新 `liveId/tickets/enterRoomAttach`，失败则用现有票重试；`ZtLiveScTicketInvalid` 先轮换 `availableTickets` 下一张（循环）并重新 EnterRoom，连续失败后 `refresh()`/终止；`reconnectCount` 递增并带上 `lastErrorCode`；`LIVE_CLOSED`/`LIVE_BANNED` 停止重连。IM 按最新参考：重连延迟 2/4/8/16/32 秒、最多 5 次；`LoginRequired`/`Disabled` 不重连；重连后重新注册，pending 请求按失败处理。
+- **Ack 与错误**：`DownstreamPayload.errorCode/errorMsg`、`ZtLiveCsCmdAck.errorCode/errorMsg` 映射为 `WSRemoteError`（保留 code/message/command/seq）；只有 `seqId` 与期望 `command` 同时匹配才完成 pending，同 seqId 不同 command 记录协议异常；超时抛 `WSTimeoutError`；`Message.Send` 超时**不自动重发**（避免重复消息）。IM 按最新参考分类错误：无效 token/过期/异地登录 → `LoginRequired`（不重连）；ServiceUnavailable/InvalidCommand → `Disabled`（不重连）；其他 → `Failed`。
 
 ### 4.5 状态隔离与线程安全
 
@@ -193,12 +213,13 @@ with Acer(loading="username") as acer:
                 print(event.payload)
 ```
 
-- `AcFun.AcIM(*, request_timeout=10.0, auto_reconnect=True, max_queue_size=0, origin=None, ws_links=None)` 返回 `AcIM`；要求 `acer.is_logined`，访客抛 `NotInCar`；方法内部懒加载，参数透传给 `AcIM`。`AcIM` 的 `im_*` 方法未启动时自动 `start()`，等待注册完成；失败抛 WS 异常。
+- `AcFun.AcIM(*, request_timeout=10.0, auto_reconnect=True, max_queue_size=0, origin=None, ws_links=None)` 返回 `AcIM`；要求 `acer.is_logined`，访客抛 `NotInCar`；方法内部懒加载，参数透传给 `AcIM`。`AcIM` 的 `im_*` 方法未启动时自动 `start()`，等待注册完成；注册后自动发 `ClientConfigGet + Message.Session` 并缓存会话，`ready` 表示首次会话列表已到达；失败抛 WS 异常。
 - 保留旧方法名：`im_get_sessions()`、`im_session_start(uid)`、`im_session_close(uid)`、`im_pull_message(uid, minSeq, maxSeq, count=10)`、`im_send(uid, content)`、`im_send_image(uid, image_data)`；补充别名 `get_sessions/open_session/close_session/pull_messages/send_text/send_image`。
-- 返回值：`im_get_sessions` / `im_session_start` / `im_pull_message` / `im_send` / `im_send_image` 返回解析后的 dict；`im_session_close` 返回 bool；失败抛 `WSError` 子类。请求/响应映射：`Message.Session -> SessionListResponse`、`Session.Create -> SessionCreateResponse`、`Message.PullOld -> PullOldResponse`、`Message.Send -> Message`、`Message.SessionRemove -> 空响应/ack`、`Push.Message -> Message`（进入事件队列）。阶段 0/3 前用真实登录态确认响应命令/类型；确认前按现有映射实现并保留原始 payload。
-- `AcIM.events()` 消费 `Push.Message`；`IMEvent` 至少含 `command`、`seq_id`、`payload`、`raw`、`received_at`；文本内容（contentType=0，field 1 字符串）和图片内容（contentType=1，Image 结构）按 contentType 解码，无法解码时保留原始 bytes 的 base64/hex 表示。
+- 返回值：`im_get_sessions` / `im_session_start` / `im_pull_message` / `im_send` / `im_send_image` 返回解析后的 dict；`im_session_close` 返回 bool；失败抛 `WSError` 子类。请求/响应映射：`Message.Session -> SessionListResponse`、`Session.Create -> SessionCreateResponse`、`Message.PullOld -> PullOldResponse`、`Message.Send -> Message`、`Message.SessionRemove -> 空响应/ack`、`Push.Message -> Message`（进入事件队列）。阶段 0/3 前用真实登录态确认响应命令/类型；确认前按现有映射实现并保留原始 payload。`im_pull_message` 保留旧默认 `count=10` 以兼容；新增别名/参数可按最新参考使用 20，不改变旧方法默认值。
+- `AcIM.events()` 消费 `Push.Message`；`IMEvent` 至少含 `command`、`seq_id`、`payload`、`raw`、`received_at`；文本内容（contentType=0，field 1 字符串）和图片内容（contentType=1，Image 结构）按 contentType 解码，无法解码时保留原始 bytes 的 base64/hex 表示；`PlaceHolder` 跳过；未知 contentType 触发 `UnknownContentType`/事件；未处理推送（含服务端拼写 `Push.Sesssion`、`Push.SyncSession`、`Push.DataUpdate`、`Push.Message.PassThrough`、`Push.Channel.*`、`Push.Group.*`）以 `PushUnhandled` 事件暴露；拉取消息归属 `fromUid == self ? toUid : fromUid`。
 - `im_send_image` 使用注入的 `ImageUploader`（默认走 `AcSource.apis['im_image_upload']`、`acer.client.post` + `update_token`、`filetype` 推断 MIME/扩展名、MD5 头）；保留原 300×300 兼容行为，图片尺寸后续可改进；上传失败抛 `WSRemoteError`/`WSError`。
 - `clientSeqId` 使用唯一单调值（时间戳 + 进程内计数），避免同一秒冲突；`Message.Send` 超时不自动重发。
+- `AcIM` 支持 `request_timeout`、`auto_reconnect`、`reconnect_delay`（默认 2s）、`max_reconnect_attempts`（默认 5）参数；`close()` 清理连接和 pending；`ready` 表示首次会话列表已到达；最新参考的 IM 只实现接收/会话/拉取，未实现发送，目标项目的 `im_send`/`im_send_image` 需按旧协议实现并单独验证。
 
 ### 5.3 底层兼容 API
 
@@ -222,8 +243,8 @@ with Acer(loading="username") as acer:
 
 ### 6.2 Protobuf 生成与许可门槛
 
-- **许可核查是阶段 0 的 go/no-go 门槛**：参考仓库 `LICENSE` 只覆盖 `acfunsdk-ws`；492 个 `.proto` 无版权头，`docs/README.md` 只给出 wpscott/AcFunDanmaku 来源链接；vendored `blackboxprotobuf` 无许可头。先核对上游许可/署名；未确认前不合并 `.proto` 源、生成 pb2 或 vendored 代码。
-- `.proto` 源文件放仓库根目录 `protos/`（不进入 wheel）；生成代码放 `acfunsdk/ws/_proto/`。新增 `scripts/gen_ws_protos.py`，按原 `generate.bat` 的 include 路径重组，并把生成的扁平 `import X_pb2` 改写为包内相对导入；生成后做全量 import 冒烟与 protobuf 运行时版本校验测试。
+- **许可核查是阶段 0 的 go/no-go 门槛**：旧 `acfunsdk-ws` 的 `LICENSE` 只覆盖其自身；最新 `AcFunDanmaku v3.0.0` 为 MIT，但 proto 文件仍无逐文件版权头；`blackboxprotobuf` 无许可头。先核对上游 proto/生成物/解析器许可与署名；未确认前不合并 `.proto` 源、生成 pb2 或 vendored 代码。
+- `.proto` 源文件放仓库根目录 `protos/`（不进入 wheel）；生成代码放 `acfunsdk/ws/_proto/`。**使用最新 `AcFunDanmaku v3.0.0` 的 proto 树（493 个：411 IM + 82 Live），不沿用旧 ws 的 492 个**；包含 15 个更新文件（`RegisterResponse` 字段 9/10/11、`ImcMessageType` 新值、直播 `uint64/uint32`、`ZtLiveScStatusChanged` 枚举等）和新增 `OriginalImage.proto`。新增 `scripts/gen_ws_protos.py`，参考最新 `proto/gen.ps1` 的扁平编译/include 路径，并把生成的扁平 `import X_pb2` 改写为包内相对导入；生成后做全量 import 冒烟与 protobuf 运行时版本校验测试。
 - 不把 `protos/`、`docs/ws.json` 原件打进 wheel；`pyproject.toml` 的 hatch 配置、ruff/mypy 配置排除生成代码（mypy 明确纳入 `acfunsdk/ws/*.py`，排除 `_proto`）。
 - `blackboxprotobuf` 默认不 vendor；未知消息降级为原始 payload/base64。只有许可确认后才放到 `acfunsdk/ws/_vendor/blackboxprotobuf/`，修复硬编码模块路径并保留许可/署名。
 - 旧 `acfunsdk-ws` 的 `protobuf==3.20.1` / `acfunsdk^0.9.7` 与新核心冲突；shim 必须声明 `acfunsdk>=0.10.0` 并升级依赖，发布清单加入“旧 ws 已安装时升级核心”的解析/安装迁移测试。
@@ -250,7 +271,7 @@ with Acer(loading="username") as acer:
 - `acfunsdk/ws/exceptions.py`
 - `acfunsdk/ws/_proto/`（重新生成的 Im/Live pb2）
 - `acfunsdk/ws/_vendor/blackboxprotobuf/`（仅在许可确认后；否则不创建）
-- `protos/`（源 `.proto`，从目标仓库整理；许可确认后）
+- `protos/`（源 `.proto`，从最新 `AcFunDanmaku v3.0.0` 整理，493 个；许可确认后）
 - `scripts/gen_ws_protos.py`
 - `tests/test_ws_codec.py`、`tests/test_ws_live.py`、`tests/test_ws_im.py`、`tests/test_ws_api.py`、`tests/test_ws_integration.py`
 - `docs/plans/20261229-ws-integration.md`（本文件）
@@ -260,7 +281,7 @@ with Acer(loading="username") as acer:
 - `acfunsdk/page/live.py`：新增 `AcLiveUp.watch()`（懒加载）；房间快照由适配器读取 `AcLiveUp.raw_data['createTime']` 和 `LiveItem` 现有字段，不修改 `LiveItem`。
 - `acfunsdk/page/__init__.py`：新增 `AcFun.AcIM()`（懒加载，参数透传）。
 - `acfunsdk/base.py`：增加 WS 会话弱引用注册表，`close()`/`logout()` 时关闭；`_from_parts()` 也要初始化注册表；不改变 HTTP 行为。
-- `acfunsdk/source.py`：复用 `websocket_links`/`im_image_upload`；WS 默认 origin 为 `live.acfun.cn`，`AcWebSocket`/`AcIM` 支持构造参数覆盖；本期不新增常量，联调发现 IM 需要不同 origin 时再加。
+- `acfunsdk/source.py`：将 `websocket_links` 更新为最新参考的 `wss://klink-newproduct-ws1/2/3.kuaishouzt.com/` 顺序（原 kwaizt 地址移入可选 fallback/配置）；新增/确认 WS origin `https://live.acfun.cn` 与 `User-Agent kuaishou 1.9.0.200` 常量；`im_image_upload` 继续复用；`AcWebSocket`/`AcIM` 支持构造参数覆盖。
 - `pyproject.toml`、`requirements.txt`、`uv.lock`：依赖、构建排除、mypy/ruff、dev 依赖（含 protobuf 生成器）。
 - `.github/workflows/ci.yml`：安装核心依赖（已包含 WS），运行新增离线测试；增加 3.10–3.14 构建/导入检查。
 - `README.md`、`docs/guide.md`、`docs/api.md`、`docs/development.md`、`CHANGELOG.md`：WS 用法、架构、测试、迁移与依赖说明。
@@ -277,14 +298,14 @@ with Acer(loading="username") as acer:
 ### 阶段 0：许可门槛、协议与依赖底座
 
 - 完成许可核查（proto 来源、生成物、blackboxprotobuf）；未通过则不合并相关代码，先与用户确认替代方案。
-- 整理 proto，生成现代 pb2；改写相对导入；移除 `proto-plus`/`pyext`；实现 `codec.py` 与单元测试。
-- 真实访客直播最小握手 spike：已完成（见 2.3 第 6 条），保留记录并作为基线；IM 响应命令/类型用登录态做最小验证（无 Cookie 则记录未验证并继续按现有映射实现、保留原始 payload）。
+- 按最新 `AcFunDanmaku v3.0.0` 的 493 个 proto 重新生成 pb2；改写相对导入；移除 `proto-plus`/`pyext`；实现 `codec.py` 与单元测试（含 `RegisterResponse` 字段 11、`ImcMessageType` 新值、直播无符号字段）。
+- 真实访客直播最小握手 spike：旧 KPN 已完成（见 2.3 第 6 条）；阶段 0 再用最新参考的直播 KPN（`ACFUN_APP.LIVE_MATE`/`WINDOWS_PC`）与端点做 A/B 验证，选择服务端稳定接受的身份；IM 响应命令/类型用登录态做最小验证（无 Cookie 则记录未验证并继续按现有映射实现、保留原始 payload）。
 - 验收：Python 3.10–3.14 可 import `acfunsdk.ws`；帧方向/长度校验、AES/帧/gzip 往返测试通过；`import acfunsdk` 不加载 WS 模块。
 
 ### 阶段 1：连接管理与直播会话
 
-- 实现 `connection.py`、`live.py`、`ports.py`、`adapters.py`、`auth.py`；修复访客/字符串 `uid`、类级状态、阻塞/心跳问题；实现 `AcLiveUp.watch()`。
-- 验收：假传输完成注册/进房/心跳/推送/关闭；每个推送 Ack 的 seqId 回显且不递增；心跳间隔与 `%5==4` KeepAlive 用假时钟验证；未开播/ticket 为空/断线/重连有明确行为。
+- 实现 `connection.py`、`live.py`、`ports.py`、`adapters.py`、`auth.py`；修复访客/字符串 `uid`、类级状态、阻塞/心跳问题；实现 `AcLiveUp.watch()`；按最新参考完成 Register -> KeepAlive -> EnterRoom、UserExit + Unregister、端点顺序回退、关闭 WS ping。
+- 验收：假传输完成注册/进房/心跳/推送/关闭；每个推送 Ack 的 `PacketHeader.seqId` 回显且不递增；心跳间隔与 `%5==4` KeepAlive 用假时钟验证；未开播/ticket 为空/断线/重连有明确行为；最新参考身份 A/B 验证通过。
 
 ### 阶段 2：直播兼容层
 
@@ -293,8 +314,8 @@ with Acer(loading="username") as acer:
 
 ### 阶段 3：IM
 
-- 实现 `im.py` 与 `AcFun.AcIM()`；实现 6 个方法、响应关联、Push.Message 事件、文本/图片编解码与上传；登录约束；唯一 `clientSeqId`；超时不重发。
-- 验收：假服务端下 6 个方法返回解析结果；`seqId+command` 双匹配；`errorCode` 映射；推送事件可消费；超时/断线/错误可感知；图片上传使用 `ImageUploader` 端口且失败可感知。
+- 实现 `im.py` 与 `AcFun.AcIM()`；实现 6 个方法、响应关联、Push.Message 事件、文本/图片编解码与上传；登录约束；唯一 `clientSeqId`；超时不重发；按最新参考补 Register 后 ClientConfigGet + Message.Session、空会话列表重试、未处理推送/未知 contentType 事件、2/4/8/16/32 秒最多 5 次重连、LoginRequired/Disabled 不重连。
+- 验收：假服务端下 6 个方法返回解析结果；`seqId+command` 双匹配；`errorCode` 分类；`Push.Sesssion` 等未处理推送可消费；超时/断线/错误可感知；图片上传使用 `ImageUploader` 端口且失败可感知；发送/图片上传用真实登录态单独验证（最新参考未实现发送）。
 
 ### 阶段 4：文档、CI 与集成验证
 
@@ -303,12 +324,12 @@ with Acer(loading="username") as acer:
 
 ## 9. 测试计划
 
-- **离线协议**：magic/header/payload 长度校验、截断/尾随字节、`flags` 方向位、AES-CBC（模式 0/1/2）、PKCS7、gzip/非压缩、LZ4 不支持时的行为、Protobuf 编解码、Register/ClientConfig/KeepAlive、`ZtLiveScTicketInvalid`、未知消息降级；使用 upb 后端验证 repeated 字段。
+- **离线协议**：magic/header/payload 长度校验、`decodedPayloadLen`、截断/尾随字节、固定方向解析（收=Downstream/发=Upstream）、AES-CBC（模式 0/1/2）、PKCS7、gzip/非压缩与 8 MiB 上限、LZ4 不支持时的行为、最新 proto 树（`RegisterResponse` 字段 11、`ImcMessageType` 16/102、直播 `uint64/uint32`、`OriginalImage`）、`ZtLiveScTicketInvalid`、未知消息降级；使用 upb 后端验证 repeated 字段。
 - **连接/Ack**：假 WebSocket 传输模拟握手、`(seqId, expected command)` 响应匹配、同 seqId 不同 command 的协议异常、超时、迟到响应、服务端断开、关闭/Unregister、并发请求、关闭时唤醒 pending。
-- **推送 Ack**：每个 `Push.ZtLiveInteractive.Message` 恰好回一次空 Push Ack；`PacketHeader.seqId` 与 `UpstreamPayload.seqId` 都回显收到的 seqId；不递增连接 seqId；心跳 Ack/非推送不触发；解析失败仍保留 raw 并尽量 Ack。
-- **直播心跳/重连**：假时钟验证 `heartbeatIntervalMs`、`HeartbeatSeqId % 5 == 4` 时 KeepAlive、Ack 丢失超时；退避序列/上限/抖动、WSS 端点轮换；ticket 轮换/耗尽/refresh；`NEW_LIVE_OPENED`/`LIVE_URL_CHANGED`/`LIVE_CLOSED`/`LIVE_BANNED`；`events()` 在另一线程 `close()` 时被唤醒；`on_event` 异常不杀 dispatcher；队列溢出计数。
+- **推送 Ack**：每个 `Push.ZtLiveInteractive.Message`（含 status/ticket/unknown）恰好回一次空 Push Ack；`PacketHeader.seqId` 回显收到的 seqId；`UpstreamPayload.seqId` 不新增/不递增；心跳 Ack/非推送不触发；解析失败仍保留 raw 并尽量 Ack。
+- **直播心跳/重连**：假时钟验证 `heartbeatIntervalMs`、`HeartbeatSeqId % 5 == 4` 时 KeepAlive、Ack 丢失超时；端点按 ws1/ws2/ws3 顺序回退；退避序列/上限/抖动；ticket 轮换/耗尽/refresh；`NEW_LIVE_OPENED`/`LIVE_URL_CHANGED`/`LIVE_CLOSED`/`LIVE_BANNED`；关闭发送 UserExit + Unregister；`events()` 在另一线程 `close()` 时被唤醒；`on_event` 异常不杀 dispatcher；队列溢出计数。
 - **直播解析**：评论/点赞/进房/关注/礼物/状态/通知、`RichText` 原始事件、Reader 过滤与格式化、`log_path` 文件名/模板、未开播/ticket 为空；`AcLiveScreen` 礼物表经 fake `GiftProvider`。
-- **IM**：`Message.Session`、`Session.Create`、`Message.SessionRemove`（空响应/ack）、`Message.PullOld`、`Message.Send`、`Push.Message`；`errorCode/errorMsg` 映射；`clientSeqId` 唯一；发送超时不重发；文本/图片内容及未知 contentType 的 base64/hex 降级；`im_send_image` 上传 mock 与失败；访客抛 `NotInCar`。
+- **IM**：`Message.Session`、`Session.Create`、`Message.SessionRemove`（空响应/ack）、`Message.PullOld`、`Message.Send`、`Push.Message`；空会话列表带显式空 SyncCookie 重试一次；`Push.Sesssion`（三 s）等未处理推送、未知 contentType 事件、`PlaceHolder` 跳过、会话归属；`errorCode/errorMsg` 分类（LoginRequired/Disabled/Failed）；`clientSeqId` 唯一；发送超时不重发；文本/图片内容及未知 contentType 的 base64/hex 降级；`im_send_image` 上传 mock 与失败；访客抛 `NotInCar`；IM 重连 2/4/8/16/32 秒、最多 5 次，LoginRequired/Disabled 不重连。
 - **兼容/打包**：旧 `AcWebSocket`/`AcLiveRoom`/`AcLiveScreen`/`AcLiveDanmaku`/`AcLiveReader`/`ProtosMaker` 名字与关键签名可用；旧 `acfunsdk_ws` 顶层与子模块 shim 导入；`import acfunsdk` 不触发 WS 导入；wheel 包含 `_proto` 且不包含 `protos/`、`ws.json`；Python 3.10–3.14 安装/导入；`mypy` 覆盖 `acfunsdk/ws`（排除 `_proto`）。
 - **集成**：标记 `integration` 的访客直播测试（通过 `AcLive().list()` 选当前开播房间，或用 `ACFUNSDK_TEST_LIVE_UID` 指定；找不到开播房间则 skip），断言 EnterRoomAck、至少一条推送、有界超时内干净关闭；`requires_cookies` 的 IM 测试（可选/跳过）；测试不能阻塞 CI。
 - **回归**：现有 `pytest -m "not integration"` 全量通过；ruff、mypy 通过；旧 `acfunsdk-ws` 已安装场景的依赖解析/升级迁移测试。
@@ -318,7 +339,10 @@ with Acer(loading="username") as acer:
 | 风险 | 影响 | 应对 |
 | --- | --- | --- |
 | 许可未确认 | 无法合法合入 proto/生成物/blackboxprotobuf | 阶段 0 先核查；未确认不合并相关代码，默认只保留未知 payload 降级；必要时与用户确认替代方案 |
-| 真实服务端协议/字段与 2022 年代码有差异 | 直播/IM 无法握手或解析 | 直播 spike 已通过；IM 阶段 0/3 用登录态验证；协议解析保留原始 payload；未知消息降级并记录 |
+| 真实服务端协议/字段与 2022 年代码有差异 | 直播/IM 无法握手或解析 | 已对照最新 `AcFunDanmaku v3.0.0` 并采用其 493 个 proto/流程；直播 spike 已通过；IM 阶段 0/3 用登录态验证；协议解析保留原始 payload；未知消息降级并记录 |
+| 旧 proto 的 `RegisterResponse` 字段 9 被当成 WS 地址（字段 11 才是） | 注册后解析错误/端点配置错 | 使用最新 proto 树重新生成并加字段回归测试 |
+| 最新参考的直播 KPN/端点与旧 KPN 行为不同 | 直播握手被拒或行为不稳定 | 身份/端点配置化；阶段 0 对旧 KPN 与 `ACFUN_APP.LIVE_MATE` 做真实 A/B 验证 |
+| 最新参考的 IM 未实现发送/图片上传 | 目标 6 个方法中的发送路径无最新参考 | 保留旧协议实现；阶段 0/3 用真实登录态验证发送/图片上传，保留原始响应与错误 |
 | IM 响应命令/类型不明确（如 `Message.SessionRemove`） | 请求超时或解析失败 | 用抓包/真实登录态验证；`seqId+command` 双匹配；空/未知响应按 ack 兜底；测试覆盖 |
 | 重新生成 pb2 失败/相对导入改写错误/运行时版本校验 | 无法导入/编解码 | 按 `generate.bat` include 路径重组；生成脚本改写相对导入；全量 import 冒烟；锁定 protobuf 7.x 区间 |
 | 回调/线程死锁、队列溢出 | 心跳停止、消息堆积/丢失 | 用户回调与读取线程隔离；发送/接收独立锁；超时与队列上限；关闭时唤醒 pending/events；溢出计数与限频事件 |
@@ -331,13 +355,15 @@ with Acer(loading="username") as acer:
 
 已按独立评审与自检修订以下问题：
 
-1. **P0 推送 Ack 语义**：删除“心跳 Ack 后发空推送”的错误表述；明确每个 `Push.ZtLiveInteractive.Message` 由 `live.py` 恰好回一次空 Push，使用 `send_ack(received_seq_id)`，`PacketHeader.seqId` 与 `UpstreamPayload.seqId` 均回显，不递增 seqId；补充专门测试。
+1. **P0 推送 Ack 语义**：删除“心跳 Ack 后发空推送”的错误表述；明确每个 `Push.ZtLiveInteractive.Message` 由 `live.py` 恰好回一次空 Push，使用 `send_ack(received_seq_id)`；按最新参考，`PacketHeader.seqId` 回显收到的 seqId，`UpstreamPayload.seqId` 保持当前值、不递增；补充专门测试。
 2. **端口契约**：新增 `ports.py`/`adapters.py`，明确 `CredentialProvider`、`RoomProvider`、`GiftProvider`、`ImageUploader` 的签名与唯一组装点，解决“WS 不依赖 Acer/page”与图片上传/礼物表/房间刷新需要 HTTP 的矛盾。
 3. **兼容映射与数据来源**：补全旧类签名/属性/子模块路径；`RoomSnapshot.create_time` 明确取 `AcLiveUp.raw_data['createTime']`；`AcLiveDanmaku` 与 `watch(log_path)` 共用落盘实现；`RichText` 明确只保留原始事件；`ProtosMaker` 全部现有 Request 方法列入保留清单。
 4. **生命周期契约**：明确 `watch()` 不连接、`start()` 等待 EnterRoomAck、`events()` 自动启动、正常/终态/异常结束语义、`close()` 唤醒阻塞、回调异常处理、`on_event` 与 `events()` 二选一、队列策略。
 5. **心跳/重连/IM 规格**：明确 `HeartbeatSeqId % 5 == 4`、可注入时钟、Ack 超时、退避上限/抖动/端点轮换、ticket 轮换与刷新、`seqId+command` 双匹配、`errorCode` 映射、`Message.Send` 不自动重发、`clientSeqId` 唯一。
 6. **依赖/许可**：protobuf 基线改为 7.x 候选区间；旧 ws shim 明确 `acfunsdk>=0.10.0` 与迁移测试；许可核查设为阶段 0 门槛；`blackboxprotobuf` 默认不 vendor；生成脚本明确相对导入改写；mypy/构建矩阵纳入检查。
-7. **事实修正**：真实访客 `uid` 实测为 `int`，离线夹具存在字符串；计划改为“WS 边界统一 int，不改 `Acer.uid` 行为”。`PacketHeader.flags` 方向位、帧校验、LZ4 行为写入 codec 规格。
+7. **事实修正**：真实访客 `uid` 实测为 `int`，离线夹具存在字符串；计划改为“WS 边界统一 int，不改 `Acer.uid` 行为”。帧校验、`decodedPayloadLen`、LZ4 行为写入 codec 规格；不再用 `flags`/`seqId` 猜方向。
 8. **验证结果**：真实访客直播 spike 已成功；IM 响应命令/类型仍需登录态验证，作为阶段 0/3 的验证项，不阻塞离线实现。
-
-复盘结论：计划可以进入实施；阶段 0 的许可核查与 IM 响应验证是两个明确的验证门槛，不应在未确认前固化相关公共行为。
+9. **最新参考复核（AcFunDanmaku v3.0.0，2026-12-14）**：已纳入最新端点/origin/UA、WS 直接 Register、关闭 WS ping、直播 Register -> KeepAlive -> EnterRoom、每个 Push 的 header seqId 回显、UserExit + Unregister、ticket 循环轮换、IM Register 后 ClientConfigGet + Message.Session、空会话重试、未处理推送/未知 contentType、IM 2/4/8/16/32 秒最多 5 次重连与 LoginRequired/Disabled 分类。
+10. **协议树修正**：改用最新 493 个 proto（15 个更新 + `OriginalImage`），特别修复 `RegisterResponse` 字段 11、`ImcMessageType` 新值、直播 `uint64/uint32`；不再沿用旧 ws 的 492 个 proto。
+11. **Ack 语义再修正**：最新 `PushMessageResponse` 仅将 `PacketHeader.seqId` 设为收到的 seqId，`UpstreamPayload.seqId` 保持当前值且不递增；计划与测试按此调整，不再要求 payload seq 回显。
+12. **范围/验证边界**：最新参考的 IM 只做接收/会话/拉取，未实现发送/图片上传；目标项目的 `im_send`/`im_send_image` 仍需按旧协议实现并单独验证。直播自动重连是本计划新增能力，参考项目未实现。

@@ -414,5 +414,5 @@ with Acer(loading="username") as acer:
 - 已完成 `acfunsdk/ws/` 子包、最新 493 个 proto 与生成脚本、直播/IM/旧版兼容入口、`Acer`/`AcLiveUp`/`AcFun` 集成、文档与风格模板。
 - 已新增 WS 离线测试（codec/live/IM/API/风格）并扩展到真实直播握手；最终离线测试 145 passed，ruff、mypy、wheel/sdist 构建均通过。
 - 已完成三轮代码审查（首轮协议/风格双审查、次轮修复复审、最终 P0/P1 终审），修复了 Push Ack、端点回退、EnterRoom 错误唤醒、关闭/重连竞态、并发 start、ticket 重入、IM ready/reader/旧参数、背压、打包 notice 等问题。
-- 关键提交：`0f1d372`（初版实现）、`065f2a9`（首轮审查修复）、`8d478fd`（次轮审查修复）、`b4278a0`（终审重连耗尽清理修复）。
+- 关键提交：`0f1d372`（初版实现）、`065f2a9`（首轮审查修复）、`8d478fd`（次轮审查修复）、`46bc33b`（终审重连耗尽清理修复）。
 

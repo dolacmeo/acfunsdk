@@ -555,10 +555,23 @@ class AcLiveRoom:
                                                  name='acfunsdk-ws-reconnect', daemon=True)
         self._reconnect_thread.start()
 
+    def _close_current_connection(self):
+        conn = self._conn
+        if conn is not None:
+            try:
+                conn.set_on_close(None)
+                conn.close()
+            except Exception:
+                pass
+
     def _reconnect_loop(self, reason: str):
         attempt = 0
         while not self._closing and not self._terminal:
             if self.max_reconnect_attempts and attempt >= self.max_reconnect_attempts:
+                self._close_current_connection()
+                self._connected = False
+                self._is_open = False
+                self._connecting = False
                 self._terminal = True
                 self._closing = True
                 self._emit(LiveEvent(kind='error', signal='reconnect', payload={'error': 'reconnect attempts exhausted'}))
@@ -597,6 +610,7 @@ class AcLiveRoom:
                 self._emit(LiveEvent(kind='status', signal='reconnected', payload={'attempt': attempt}))
                 return
             except Exception as exc:
+                self._close_current_connection()
                 self._emit(LiveEvent(kind='status', signal='reconnect_failed', payload={'attempt': attempt, 'error': str(exc)}))
                 self._connected = False
                 self._is_open = False
@@ -678,7 +692,7 @@ class AcLiveRoom:
     def close(self):
         """关闭直播会话，尽力发送 UserExit/Unregister 并释放连接。"""
         with self._close_lock:
-            if self._closing and self._closed_event.is_set():
+            if self._closing and self._closed_event.is_set() and (self._conn is None or not self._conn.is_open):
                 return
             self._close_generation += 1
             self._closing = True

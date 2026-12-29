@@ -324,3 +324,23 @@ def test_live_backpressure_event_emitted():
     assert any(e.signal == 'WSBackpressure' for e in items)
     assert room.dropped_events == 1
     room.close()
+
+
+def test_live_reconnect_exhaustion_closes_connections():
+    auth = make_auth()
+    server = FakeServer(auth, role='live')
+    server.heartbeat_interval_ms = 60000
+    room = AcLiveRoom(auth_provider=AuthProvider(auth), room_provider=RoomProvider(make_room()),
+                      gift_provider=GiftProvider(), transport_factory=server.factory,
+                      request_timeout=1.0, auto_reconnect=True, reconnect_delay=0.01,
+                      max_reconnect_attempts=1)
+    room.start()
+    server.enter_room_error = 10028
+    server.transports[0].close()
+    deadline = time.time() + 2.0
+    while time.time() < deadline and not room._closed_event.is_set():
+        time.sleep(0.02)
+    assert room._closed_event.is_set()
+    assert all(t._stop.is_set() for t in server.transports)
+    room.close()
+    assert room._conn is None or not room._conn.is_open

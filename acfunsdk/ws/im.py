@@ -371,6 +371,15 @@ class AcIM:
         self._reconnect_thread = threading.Thread(target=self._reconnect_loop, name='acfunsdk-im-reconnect', daemon=True)
         self._reconnect_thread.start()
 
+    def _close_current_connection(self):
+        conn = self._conn
+        if conn is not None:
+            try:
+                conn.set_on_close(None)
+                conn.close()
+            except Exception:
+                pass
+
     def _reconnect_loop(self):
         for attempt in range(self.max_reconnect_attempts):
             if self._closing or self._fatal:
@@ -395,10 +404,12 @@ class AcIM:
                 self._set_status('Registered')
                 return
             except Exception as exc:
+                self._close_current_connection()
                 self._connected = False
                 self._connecting = False
                 logger.debug('IM 重连失败: %s', exc)
         if not self._closing and not self._fatal:
+            self._close_current_connection()
             self._set_status('Failed', 'reconnect attempts exhausted')
             self._closing = True
             self._close_events()
@@ -431,7 +442,7 @@ class AcIM:
     def close(self):
         """关闭私信会话，尽力发送 Unregister 并释放连接。"""
         with self._close_lock:
-            if self._closing and self._closed_event.is_set():
+            if self._closing and self._closed_event.is_set() and (self._conn is None or not self._conn.is_open):
                 return
             self._close_generation += 1
             self._closing = True

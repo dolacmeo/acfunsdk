@@ -10,7 +10,10 @@
   "comments": "data/article/37416587.comments.json",
   "up": {
     "uid": 39088,
-    "name": "UP主"
+    "name": "UP主",
+    "contribute_count": 10,
+    "following_count": 166,
+    "fan_count": 43
   },
   "cover": "article/37416587/cover.jpg",
   "members": {
@@ -24,7 +27,17 @@
     "tags": [
       "测试"
     ],
-    "view_count": 10
+    "view_count": 10,
+    "channel": {
+      "parentId": 63,
+      "parentName": "文章",
+      "name": "生活",
+      "id": 73
+    },
+    "realm": {
+      "realmId": 5,
+      "realmName": "杂谈"
+    }
   },
   "content": {
     "format": "html",

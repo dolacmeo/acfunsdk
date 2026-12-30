@@ -19,7 +19,15 @@ class ArticleSaver(SaverBase):
         uid = user.get("id") or user.get("uid")
         if uid is None:
             return None
-        return {"uid": uid, "name": str(user.get("name") or user.get("userName") or "")}
+        up = {"uid": uid, "name": str(user.get("name") or user.get("userName") or "")}
+        for key, raw_key in (("contribute_count", "contributeCount"), ("following_count", "followingCount"), ("fan_count", "fanCount")):
+            value = user.get(raw_key)
+            if value is not None:
+                try:
+                    up[key] = int(value)
+                except (TypeError, ValueError):
+                    pass
+        return up
 
     def _texts(self) -> list[str]:
         parts = getattr(self.obj, "contents", None)
@@ -50,6 +58,8 @@ class ArticleSaver(SaverBase):
             "view_count": _to_int(_first(raw, "viewCount", "readCount", default=0)),
             "like_count": _to_int(_first(raw, "likeCount", default=0)),
             "comment_count": _to_int(_first(raw, "commentCountRealValue", "commentCount", default=0)),
+            "channel": raw.get("channel") if isinstance(raw.get("channel"), dict) else None,
+            "realm": raw.get("realm") if isinstance(raw.get("realm"), dict) else None,
         }
 
     @locked_save

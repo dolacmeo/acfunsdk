@@ -26,7 +26,15 @@ class BangumiSaver(SaverBase):
         uid = user.get("id") or user.get("uid")
         if uid is None:
             return None
-        return {"uid": uid, "name": str(user.get("name") or user.get("userName") or "")}
+        up = {"uid": uid, "name": str(user.get("name") or user.get("userName") or "")}
+        for key, raw_key in (("contribute_count", "contributeCount"), ("following_count", "followingCount"), ("fan_count", "fanCount")):
+            value = user.get(raw_key)
+            if value is not None:
+                try:
+                    up[key] = int(value)
+                except (TypeError, ValueError):
+                    pass
+        return up
 
     def _meta(self) -> dict:
         data = self._bangumi_data()

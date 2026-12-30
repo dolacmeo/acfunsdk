@@ -10,7 +10,10 @@
   "comments": "data/video/4741185.comments.json",
   "up": {
     "uid": 39088,
-    "name": "UP主"
+    "name": "UP主",
+    "contribute_count": 10,
+    "following_count": 166,
+    "fan_count": 43
   },
   "cover": "video/4741185/cover.jpg",
   "members": {
@@ -28,7 +31,13 @@
     "duration_ms": 123000,
     "view_count": 100,
     "like_count": 2,
-    "comment_count": 2
+    "comment_count": 2,
+    "channel": {
+      "parentId": 1,
+      "parentName": "动画",
+      "name": "综合",
+      "id": 106
+    }
   },
   "parts": [
     {

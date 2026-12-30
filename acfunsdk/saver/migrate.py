@@ -166,7 +166,15 @@ def _pick_up(raw: dict, entry: dict) -> dict | None:
             uid = user.get("id") or user.get("uid")
             name = user.get("name") or user.get("userName") or ""
             if uid is not None:
-                return {"uid": uid, "name": str(name)}
+                up = {"uid": uid, "name": str(name)}
+                for key, raw_key in (("contribute_count", "contributeCount"), ("following_count", "followingCount"), ("fan_count", "fanCount")):
+                    value = user.get(raw_key)
+                    if value is not None:
+                        try:
+                            up[key] = int(value)
+                        except (TypeError, ValueError):
+                            pass
+                return up
         for key in ("up", "author"):
             val = src.get(key)
             if isinstance(val, dict) and (val.get("uid") is not None or val.get("id") is not None):
@@ -479,6 +487,7 @@ class Migrator:
                 "view_count": int(raw.get("viewCount") or raw.get("playCount") or 0),
                 "like_count": int(raw.get("likeCount") or raw.get("bangumiLikeCount") or 0),
                 "comment_count": int(raw.get("commentCountRealValue") or raw.get("commentCount") or 0),
+                "channel": raw.get("channel") if isinstance(raw.get("channel"), dict) else None,
             }
         elif rtype in ("article", "moment"):
             text = raw.get("content") or raw.get("contentHtml") or raw.get("replaceUbbText") or raw.get("ubbContent") or ""
@@ -486,7 +495,9 @@ class Migrator:
             detail["content"] = {"format": "html", "html": html,
                                  "text": re.sub(r"<[^>]*>", "", html).strip()}
             detail["images"] = [x for x in media_files if not Path(x).name.lower().startswith("cover.")]
-            detail["meta"] = {"publish_time": 0, "tags": [], "view_count": int(raw.get("viewCount") or 0)}
+            detail["meta"] = {"publish_time": 0, "tags": [], "view_count": int(raw.get("viewCount") or 0),
+                              "channel": raw.get("channel") if isinstance(raw.get("channel"), dict) else None,
+                              "realm": raw.get("realm") if isinstance(raw.get("realm"), dict) else None}
         elif rtype == "live":
             sessions = []
             recordings = [rel for rel in mapping.values() if Path(rel).suffix.lower() in VIDEO_EXTS]

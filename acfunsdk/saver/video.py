@@ -31,7 +31,16 @@ class VideoSaver(SaverBase):
             name = name or raw["user"].get("name", "")
         if uid is None:
             return None
-        return {"uid": uid, "name": str(name or "")}
+        user: dict = raw["user"] if isinstance(raw.get("user"), dict) else {}
+        up = {"uid": uid, "name": str(name or "")}
+        for key, raw_key in (("contribute_count", "contributeCount"), ("following_count", "followingCount"), ("fan_count", "fanCount")):
+            value = user.get(raw_key)
+            if value is not None:
+                try:
+                    up[key] = int(value)
+                except (TypeError, ValueError):
+                    pass
+        return up
 
     def _meta(self) -> dict:
         raw = self.raw_data
@@ -46,6 +55,7 @@ class VideoSaver(SaverBase):
             "view_count": _to_int(_first(raw, "viewCount", "playCount", default=0)),
             "like_count": _to_int(_first(raw, "likeCount", default=0)),
             "comment_count": _to_int(_first(raw, "commentCountRealValue", "commentCount", default=0)),
+            "channel": raw.get("channel") if isinstance(raw.get("channel"), dict) else None,
         }
 
     def _part_specs(self) -> list[dict]:

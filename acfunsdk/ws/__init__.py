@@ -1,5 +1,7 @@
 # coding=utf-8
 """acfunsdk WebSocket 子包：直播事件流与私信客户端（独立于 HTTP 核心）。"""
+from __future__ import annotations
+
 from .acws import AcWebSocket
 from .codec import ProtosMaker
 from .exceptions import (

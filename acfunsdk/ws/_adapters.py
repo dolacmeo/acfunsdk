@@ -101,10 +101,14 @@ class AcerImageUploader:
     def upload(self, target_uid: int, image_data: bytes) -> dict:
         """上传图片并返回解析后的 JSON 响应。"""
         md5_hex = hashlib.md5(image_data).digest()
+        mime = filetype.guess_mime(image_data)
+        ext = filetype.guess_extension(image_data)
+        if not mime or not ext:
+            raise WSRemoteError('无法识别的图片格式', command='im_image_upload')
         headers = {
-            'Content-Type': filetype.guess_mime(image_data) or 'application/octet-stream',
+            'Content-Type': mime,
             'Content-MD5': base64.standard_b64encode(md5_hex).decode('ascii'),
-            'file-type': filetype.guess_extension(image_data) or '',
+            'file-type': ext,
             'target': str(target_uid),
             'download-verify-type': '1',
         }

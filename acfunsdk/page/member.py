@@ -1,13 +1,20 @@
 # coding=utf-8
 """UP 主空间（AcUp）对象。"""
+from typing import Any, cast
+
 from .utils import json, time, Bs
 from .utils import AcSource
-from ..exceptions import TingBuDong, need_login
+from ..exceptions import WabbyWabbo, need_login
 from .video import AcVideo
 from .article import AcArticle
 from .album import AcAlbum
 
 __author__ = 'dolacmeo'
+
+
+def _select_nodes(html: str, selector: str) -> list[Any]:
+    """解析空间页片段并返回匹配节点（页面结构动态，按 Any 处理）。"""
+    return cast(list[Any], Bs(html, 'lxml').select(selector))
 
 
 class AcUp:
@@ -113,14 +120,14 @@ class AcUp:
             param.update({"quickViewId": f"ac-space-{viewer}-user-list"})
         req = self.acer._request("GET", f"{AcSource.routes['up']}{self.uid}", params=param)
         if not req.text.endswith("/*<!-- fetch-stream -->*/"):
-            raise TingBuDong("空间页 ajax 响应缺少 fetch-stream 尾标")
+            raise WabbyWabbo("空间页 ajax 响应缺少 fetch-stream 尾标")
         return json.loads(req.text[:-25])
 
     def video(self, page=1, limit=10, orderby='newest') -> list:
         """分页获取 UP 主的视频列表。"""
         data = list()
         acer_data = self._get_data('video', page, limit, orderby)
-        for item in Bs(acer_data.get('html', ''), 'lxml').select('a.ac-space-video'):
+        for item in _select_nodes(acer_data.get('html', ''), 'a.ac-space-video'):
             ac_num = item.attrs['href'][5:]
             infos = {
                 'title': item.select_one('p.title').attrs['title'],
@@ -136,7 +143,7 @@ class AcUp:
         """分页获取 UP 主的文章列表。"""
         data = list()
         acer_data = self._get_data('article', page, limit, orderby)
-        for item in Bs(acer_data.get('html', ''), 'lxml').select('.ac-space-article'):
+        for item in _select_nodes(acer_data.get('html', ''), '.ac-space-article'):
             ac_num = item.a.attrs['href'][5:]
             infos = {
                 'title': item.a.attrs['title'],
@@ -150,7 +157,7 @@ class AcUp:
         """分页获取 UP 主的合辑列表。"""
         data = list()
         acer_data = self._get_data('album', page, limit, orderby)
-        for item in Bs(acer_data.get('html', ''), 'lxml').select('.ac-space-album'):
+        for item in _select_nodes(acer_data.get('html', ''), '.ac-space-album'):
             ac_num = item.a.attrs['href'][5:]
             data.append(AcAlbum(self.acer, ac_num))
         return data
@@ -160,7 +167,7 @@ class AcUp:
             raise ValueError(f"key 必须是 following / followed: {key!r}")
         data = list()
         acer_data = self._get_data(key, page, limit, orderby)
-        for item in Bs(acer_data.get('html', ''), 'lxml').select('li'):
+        for item in _select_nodes(acer_data.get('html', ''), 'li'):
             infos = {
                 "id": item.select_one('div:nth-of-type(2) > a.name').attrs['href'][3:],
                 "name": item.select_one('div:nth-of-type(2) > a.name').text

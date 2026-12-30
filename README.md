@@ -222,7 +222,7 @@ print(part.quality)                  # 清晰度列表（transcodeInfos）
 url, backup_url = part.m3u8_url()    # 默认 quality=0, hevc=True, only_url=True
 url_1080p, backup_1080p = part.m3u8_url("1080p")   # 也可传 qualityType 字符串
 info = part.m3u8_url(0, hevc=False, only_url=False)  # 返回完整清晰度字典
-# part.play(r"C:\path\to\PotPlayerMini64.exe")  # 调用本地播放器
+# part.play()  # 使用系统默认播放器；也可传播放器路径，如 part.play(r"C:\path\to\PotPlayerMini64.exe")
 # part.danmaku  -> AcDanmaku 对象
 ```
 
@@ -423,7 +423,7 @@ acer.logout()
 ```
 
 - `login(username, password, key=None, captcha=None) -> bool`：登录成功返回 `True`，并把 Cookie 保存到 `cookie_dir`（默认当前工作目录，目录不存在会自动创建）；`key` / `captcha` 用于可选验证码流程。
-- `loading(username)`：从 `<cookie_dir>/<username>.cookies` 读取 Cookie 并恢复登录态；文件不存在抛 `FileNotFoundError`，格式错误抛 `TingBuDong`。
+- `loading(username)`：从 `<cookie_dir>/<username>.cookies` 读取 Cookie 并恢复登录态；文件不存在抛 `FileNotFoundError`，格式错误抛 `WabbyWabbo`。
 - 实例化时若同时提供 `loading` 与 `username`/`password`，优先使用 `loading`。
 - 其他账号接口：`signin()`、`acoin()`、`setup_signature(text)`、`throw_banana(rtype, rid, count)`、`like_add(otype, oid)`、`like_delete(otype, oid)`、`history(page=1, limit=10, obj=False)`、`history_del_all(rtype="")`。
 
@@ -521,7 +521,8 @@ with Acer() as acer:
 ```
 
 - `AcLiveUp.watch(...)` 返回 `AcLiveRoom`，`with` 进入时启动并等待 EnterRoomAck；也可以手动 `room.start()` / `room.close()`。
-- `AcLiveRoom.events()` 逐条产出 `LiveEvent`（`kind` / `signal` / `payload` / `raw_data`）；`on_event=` 与 `events()` 二选一。
+- `AcLiveRoom.events()` 为普通方法（设置 `on_event` 后调用立即抛 `ValueError`），逐条产出 `LiveEvent`（`kind` / `signal` / `payload` / `raw_data`）；正常关闭/直播结束（`LIVE_CLOSED`/`LIVE_BANNED`/ticket 耗尽/主动 `close()`）迭代器正常结束，不可恢复错误（重连耗尽、登录被拒/禁用等）会先产出 `error`/`status` 事件，再抛出对应 WS 异常（`WSConnectionError`/`WSRemoteError`/`WSProtocolError`）；`on_event=` 模式下错误只通过事件回调呈现。
+- `AcLiveUp.watch(..., user_agent=None, cookie=None)` 与 `AcLiveRoom`/`AcIM` 构造参数 `user_agent`/`cookie` 透传 WS 握手 `User-Agent` 与可选 Cookie，`user_agent` 默认取 `AcSource.websocket_user_agent`；`origin` 默认取 `AcSource.websocket_origin`；握手只发送单个 `Origin` 头。`max_reconnect_attempts=0` 表示不限制重连次数（IM 默认 5）。
 - `watch(log_path=目录)` 只把评论追加写入 `{uid}_{createTime}.log`；`AcLiveScreen` / `AcLiveDanmaku` 保留旧版打印/落盘入口。
 - 直播发送弹幕、点赞、送礼仍走现有 HTTP 方法，不经过 WS。
 
@@ -539,12 +540,13 @@ with Acer(loading="username") as acer:
 ```
 
 - `acer.acfun.AcIM()` 需要登录态；旧方法名 `im_get_sessions` / `im_session_start` / `im_session_close` / `im_pull_message` / `im_send` / `im_send_image` 保留为兼容别名。
-- 新增 `get_sessions` / `open_session` / `close_session` / `pull_messages` / `send_text` / `send_image`；返回解析后的 dict（原始响应字段为 camelCase，int64 为字符串）。
-- `AcIM.events()` 产出 `IMEvent`；未知 contentType 与未处理推送也会作为事件暴露，不静默丢弃。
+- 新增 `get_sessions` / `open_session` / `close_session` / `pull_messages` / `send_text` / `send_image`；返回解析后的 dict（原始响应字段为 camelCase，int64 为字符串）；`pull_messages` 默认 `count=20`，旧别名 `im_pull_message` 默认 `count=10`。
+- `AcIM.events()` 为普通方法（设置 `on_event` 后调用立即抛 `ValueError`），产出 `IMEvent`；未知 contentType 与未处理推送也会作为事件暴露，不静默丢弃；正常关闭/终态正常结束，不可恢复错误（重连耗尽、登录被拒/禁用等）先产出 `error`/`status` 事件再抛出对应 WS 异常，`on_event` 模式下错误只通过事件回调呈现。
+- 旧版兼容层保留：`AcWebSocket.run()` 运行期间周期发送 `Basic.KeepAlive`，`reader` 收到旧版业务 dict/list，`tasks`/`commands` 保留旧结构，`protos.client_config` 可用；`AcIM.reader` 回调在独立线程执行且第三参为业务 dict；`AcLiveRoom.reader` 会被调用（旧命令格式），默认把 `LivePush.*` 转发给 `output`；`ProtosMaker` 兼容旧构造与旧 Request 调用方式。
 
 底层能力可从 `acfunsdk.ws` 导入：`AcLiveRoom`、`AcLiveScreen`、`AcLiveDanmaku`、`AcLiveReader`、`AcIM`、`AcWebSocket`、`ProtosMaker`、`LiveEvent`、`IMEvent` 及 WS 异常。
 
-> 说明：`AsyncAcer` 暂未提供 WS 入口；旧 `acfunsdk-ws` 已合并，只保留过渡兼容层。
+> 说明：`AsyncAcer` 暂未提供 WS 入口；旧 `acfunsdk-ws` 已合并，只保留过渡兼容层（`AcWebSocket`/`ProtosMaker` 等旧入口与旧版 `reader`/`output` 回调保持可用）。
 
 ## 异常
 
@@ -557,10 +559,10 @@ with Acer(loading="username") as acer:
 | `ShuiNi` | `FileNotFoundError` | 水逆：内容不存在或已删除（404），`@not_404` 装饰的方法会抛出；带 `resource_id` 属性 |
 | `NiShuiA` | `PermissionError` | 你谁啊：非本人无权操作 |
 | `LuanJiangHua` | `ConnectionRefusedError` | 乱讲话：401 被服务器拒绝 |
-| `TingBuDong` | `ValueError` | 听不懂：数据格式已变更或页面/接口解析失败 |
+| `WabbyWabbo` | `ValueError` | 听不懂：数据格式已变更或页面/接口解析失败 |
 
 ```python
-from acfunsdk.exceptions import AcExploded, NotInCar, ShuiNi, NiShuiA, LuanJiangHua, TingBuDong
+from acfunsdk.exceptions import AcExploded, NotInCar, ShuiNi, NiShuiA, LuanJiangHua, WabbyWabbo
 ```
 
 ## 测试
@@ -581,6 +583,8 @@ pytest 标记（见 `pyproject.toml`）：`integration`（访问真实 AcFun HTT
 ### AcSource 地址探测
 
 `tests/test_source_urls.py`（标记 `integration` + `source_urls`）：对 `acfunsdk/source.py` 中 `AcSource` 的 `routes` / `apis` / `app_apis` / `domains`、静态资源 URL 及 `websocket_links` 做可达性检查（HTTP 优先 HEAD、必要时 GET；WSS 做 TLS 握手）。需稳定外网；部分 CDN 在简单探测下会返回 502，用例会记为 **xfail** 而不导致套件失败。
+
+> `AcSource.websocket_links` 现为 3 个 `kuaishouzt` 地址（`ws1`/`ws2`/`ws3`，带尾斜杠），原 `kwaizt` 地址移入 `websocket_fallback_links` 并作为默认回退；`websocket_origin` / `websocket_user_agent` 实际生效且可被构造参数覆盖。
 
 ```shell
 # 只跑 AcSource 探测（约 200+ 条 HTTP + 若干 WSS）
@@ -663,10 +667,11 @@ docs/                  # 使用、API 与开发文档
 
 - **同步实现**：`Acer` 及页面对象本身是同步对象（构造与方法调用会同步发起 HTTP 请求）；`get_async()` 通过 `asyncio.to_thread()` 执行同步 `get()`，不阻塞事件循环。需要真异步 HTTP 时使用 `AsyncAcer`（`httpx.AsyncClient`，内容页真异步，其余回退线程池；目前仅支持访客初始化，不支持登录/Cookie）。
 - **不支持上传/发帖/发视频**：未提供上传视频、投稿、发文章/动态等创作类写操作（`post_article()` / `post_video()` 仅为占位）；仅包含部分账号交互接口（如签到、点赞、投蕉、收藏、关注、评论、弹幕等），请谨慎使用并遵守 AcFun 用户协议。
-- **依赖页面内嵌 JSON**：内容解析依赖页面内嵌的 JSON（如 `__INITIAL_STATE__`、`__schema__` 等）及接口返回结构，站点改版或接口调整可能导致解析失败（通常抛出 `TingBuDong` 或返回 `None`）。
+- **依赖页面内嵌 JSON**：内容解析依赖页面内嵌的 JSON（如 `__INITIAL_STATE__`、`__schema__` 等）及接口返回结构，站点改版或接口调整可能导致解析失败（通常抛出 `WabbyWabbo` 或返回 `None`）。
 - **登录态测试需要 Cookie**：涉及登录态的测试需设置 `ACFUNSDK_TEST_LOADING` 并提供对应的 `<用户名>.cookies` 文件（可用 `ACFUNSDK_TEST_COOKIE_DIR` 指定目录）；未配置或 Cookie 过期时相关用例会被跳过。
 - **账号模块需登录**：`acer.message`、`acer.fansclub`、`acer.moment`、`acer.follow`、`acer.favourite`、`acer.album`、`acer.contribute`、`acer.danmaku`、`acer.bananamall` 仅在登录后初始化，访客状态下为 `None`；`BananaMall.my_orders()` 当前会抛出 `PermissionError`（接口未知）。
-- **WebSocket**：WS 为同步/后台线程模型，`AsyncAcer` 暂不提供 WS 入口；直播事件流只读，发送弹幕/点赞/送礼继续走 HTTP；`import acfunsdk` 不加载 WS 依赖。
+- **WebSocket**：WS 为同步/后台线程模型，`AsyncAcer` 暂不提供 WS 入口；直播事件流只读，发送弹幕/点赞/送礼继续走 HTTP；`import acfunsdk` 不加载 WS 依赖；`AcWebSocket`/`AcIM` 的兼容回调在独立线程执行。
+- **私信验证状态**：IM 的 6 个方法已用真实登录态验证（2026-12-30）：`Message.Send` 的真实响应为 `SendMessageResponse`（`clientSeqId`/`messageTimestamp`/`seqId`/`content` 等），`send_text`/`send_image` 返回该 dict；`pull_messages` 需传会话的 `maxSeqId`（`maxSeq=0` 时服务端可能返回 `20001` 参数错误）。
 - **非官方库**：接口与页面结构可能随时变更，请控制请求频率，避免对站点造成压力。
 
 - - -

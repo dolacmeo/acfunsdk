@@ -82,7 +82,7 @@ def test_live_start_event_and_push_ack():
     assert event.kind == 'action' and event.signal == 'CommonActionSignalComment'
     assert event.payload['content'] == '你好'
     assert event.payload['userInfo']['nickname'] == '观众'
-    assert ack == {'header_seq': 900, 'up_seq': before_seq}
+    assert ack == {'header_seq': 900, 'up_seq': before_seq + 1}
     assert room._conn.protos.seq_id == before_seq
     room.close()
 
@@ -313,16 +313,20 @@ def test_live_backpressure_event_emitted():
     server.heartbeat_interval_ms = 60000
     room = AcLiveRoom(auth_provider=AuthProvider(auth), room_provider=RoomProvider(make_room()),
                       gift_provider=GiftProvider(), transport_factory=server.factory,
-                      request_timeout=1.0, auto_reconnect=False, max_queue_size=1)
+                      request_timeout=1.0, auto_reconnect=False, max_queue_size=2)
     room.start()
+    room._enable_events()
     while not room._events.empty():
         room._events.get_nowait()
     room._last_backpressure = 0.0
     room._emit(LiveEvent(kind='action', signal='A', payload={}, message_type='M'))
     room._emit(LiveEvent(kind='action', signal='B', payload={}, message_type='M'))
+    room._emit(LiveEvent(kind='action', signal='C', payload={}, message_type='M'))
     items = list(room._events.queue)
     assert any(e.signal == 'WSBackpressure' for e in items)
-    assert room.dropped_events == 1
+    assert any(e.signal == 'C' for e in items)
+    assert room.dropped_events == 2
+    assert len(items) <= room.max_queue_size
     room.close()
 
 

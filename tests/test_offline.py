@@ -14,7 +14,7 @@ import pytest
 from bs4 import BeautifulSoup as Bs
 
 from acfunsdk.base import Acer
-from acfunsdk.exceptions import TingBuDong
+from acfunsdk.exceptions import WabbyWabbo
 from acfunsdk.page import AcFun
 from acfunsdk.page.album import AcAlbum
 from acfunsdk.page.article import AcArticle, AcWen
@@ -111,13 +111,13 @@ def test_acfun_get_async_wraps_sync_get(monkeypatch):
     assert asyncio.run(acfun.get_async("https://www.acfun.cn/v/ac4741185")) is sentinel
 
 
-def test_acdetail_loading_parse_failure_raises_tingbudong():
+def test_acdetail_loading_parse_failure_raises_wabbywabbo():
     def handler(request):
         return httpx.Response(200, text="<html><body>no video info</body></html>")
 
     with mock_client(handler) as client:
         acer = _FakeAcer(client=client)
-        with pytest.raises(TingBuDong):
+        with pytest.raises(WabbyWabbo):
             AcVideo(acer, 4741185)
 
 
@@ -409,17 +409,17 @@ def test_class_level_defaults_not_shared(monkeypatch):
     assert m2.moment_data == []
 
 
-def test_acdoodle_missing_schema_raises_tingbudong():
+def test_acdoodle_missing_schema_raises_wabbywabbo():
     def handler(request):
         return httpx.Response(200, text="<html><title>涂鸦</title></html>")
 
     with mock_client(handler) as client:
         acer = _FakeAcer(client=client)
-        with pytest.raises(TingBuDong):
+        with pytest.raises(WabbyWabbo):
             AcDoodle(acer, "abc")
 
 
-def test_acdoodle_invalid_schema_raises_tingbudong():
+def test_acdoodle_invalid_schema_raises_wabbywabbo():
     html = "<html><title>涂鸦</title><script>__schema__ = '{bad json}';</script></html>"
 
     def handler(request):
@@ -427,7 +427,7 @@ def test_acdoodle_invalid_schema_raises_tingbudong():
 
     with mock_client(handler) as client:
         acer = _FakeAcer(client=client)
-        with pytest.raises(TingBuDong):
+        with pytest.raises(WabbyWabbo):
             AcDoodle(acer, "abc")
 
 
@@ -508,14 +508,14 @@ def test_request_retry_backoff(monkeypatch):
     assert sleeps == [0.5, 1.0]
 
 
-def test_parse_page_text_invalid_json_raises_tingbudong():
-    with pytest.raises(TingBuDong):
+def test_parse_page_text_invalid_json_raises_wabbywabbo():
+    with pytest.raises(WabbyWabbo):
         AcDetail.parse_page_text("AcVideo", "<script>var videoInfo = {bad json};</script>")
 
 
-def test_parse_page_text_bangumi_invalid_json_raises_tingbudong():
+def test_parse_page_text_bangumi_invalid_json_raises_wabbywabbo():
     text = "<script>bangumiData = {bad json}; bangumiList = {};</script>"
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         AcDetail.parse_page_text("AcBangumi", text)
 
 
@@ -594,10 +594,10 @@ def test_rate_sleep_respects_interval(monkeypatch):
     assert slept == [0.01, 0.02]
 
 
-def test_parse_page_text_ssr_context_non_dict_raises_tingbudong():
+def test_parse_page_text_ssr_context_non_dict_raises_wabbywabbo():
     raw = {"ssrContext": {}, "video": None}
     html = f"<script>var videoInfo = {json.dumps(raw)};</script>"
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         AcDetail.parse_page_text("AcVideo", html)
 
 

@@ -9,7 +9,7 @@ import pytest
 from acfunsdk.exceptions import NotInCar
 from acfunsdk.ws._proto import (
     SessionListResponse_pb2, SessionCreateResponse_pb2, PullOldResponse_pb2,
-    ChatSession_pb2, Message_pb2, Text_pb2,
+    ChatSession_pb2, Message_pb2, Text_pb2, SendMessageResponse_pb2,
 )
 from acfunsdk.ws.auth import WsAuth
 from acfunsdk.ws.im import AcIM, IMEvent
@@ -47,6 +47,15 @@ def session_payload():
     msg.sessions.append(session)
     msg.serverTime = 1700000000000
     return msg.SerializeToString()
+
+
+def send_response_payload(seq_id=12, client_seq=99):
+    resp = SendMessageResponse_pb2.SendMessageResponse()
+    resp.clientSeqId = client_seq
+    resp.messageTimestamp = 1700000000000
+    resp.seqId = seq_id
+    resp.content = b'\x0a\x02hi'
+    return resp.SerializeToString()
 
 
 def message_payload(text='hi'):
@@ -92,11 +101,11 @@ def test_im_start_auto_session_and_methods():
     assert len(history['messages']) == 1
     history_old = im.im_pull_message(55, minSeq=0, maxSeq=10, count=10)
     assert len(history_old['messages']) == 1
-    server.message_payload = message_payload('sent')
+    server.message_payload = send_response_payload()
     sent = im.send_text(55, 'hello')
-    assert sent.get('contentType', 0) == 0
+    assert sent.get('seqId') == '12' and sent.get('clientSeqId') == '99'
     sent_image = im.send_image(55, b'png-bytes')
-    assert sent_image['seqId'] == '12'
+    assert sent_image['seqId'] == '12' and sent_image.get('messageTimestamp') == '1700000000000'
     assert uploader.calls == [(55, b'png-bytes')]
     im.close()
 
@@ -178,5 +187,9 @@ def test_im_reader_compat_callback():
     frame = make_downstream_frame('Push.Message', message_payload('r'), seq_id=777,
                                  key=server.sess_key, key_mode=2, instance_id=7)
     server.transports[0].push(frame)
+    import time
+    deadline = time.time() + 1.0
+    while time.time() < deadline and 'Push.Message' not in seen:
+        time.sleep(0.01)
     assert 'Push.Message' in seen
     im.close()

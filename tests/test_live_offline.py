@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 import httpx
+import pytest
 
 from acfunsdk import Acer
 from acfunsdk.page.live import AcLive, AcLiveUp, LiveItem
@@ -126,3 +127,32 @@ def test_live_cache_window():
     live.last_update = 0
     live.list()
     assert len(calls) == 1
+
+def test_live_play_default_and_custom(monkeypatch, tmp_path):
+    import acfunsdk.page.live as live_mod
+
+    acer = make_acer(make_handler())
+    up = AcLiveUp(acer, 2)
+    live = up.live
+    assert live is not None
+    calls = []
+    monkeypatch.setattr(live_mod, 'open_with_default_player', lambda url: calls.append(url) or 'default-proc')
+    assert live.play() == 'default-proc'
+    assert calls == ['https://cdn/1.m3u8']
+    with pytest.raises(FileNotFoundError):
+        live.play(str(tmp_path / 'missing.exe'))
+    with pytest.raises(ValueError):
+        live.play(quality=99)
+    exe = tmp_path / 'PotPlayerMini64.exe'
+    exe.write_bytes(b'')
+    popens = []
+    monkeypatch.setattr(live_mod.subprocess, 'Popen', lambda cmds, **kw: popens.append(cmds) or 'popen')
+    assert live.play(str(exe)) == 'popen'
+    assert popens[-1][0] == str(exe)
+    assert popens[-1][1] == 'https://cdn/1.m3u8'
+    assert '/title' in popens[-1]
+    vlc = tmp_path / 'vlc.exe'
+    vlc.write_bytes(b'')
+    live.play(str(vlc), quality=1)
+    assert popens[-1][1] == 'https://cdn/2.m3u8'
+    assert '/title' not in popens[-1]

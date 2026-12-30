@@ -15,11 +15,12 @@ def service_key(auth) -> bytes:
 
 def make_downstream_frame(command: str, payload_data: bytes = b'', *, seq_id: int = 1,
                           key: bytes | None = None, key_mode: int = 2,
-                          header_seq_id: int | None = None, app_id: int = 0, instance_id: int = 0) -> bytes:
-    """构造一条服务端下行帧，供假服务端回包使用。"""
+                          header_seq_id: int | None = None, app_id: int = 0, instance_id: int = 0,
+                          down_seq_id: int = 0, flags: int = 1) -> bytes:
+    """构造一条服务端下行帧，供假服务端回包使用（真实网关下行 flags=1，DownstreamPayload.seqId 常为 0）。"""
     down = DownstreamPayload_pb2.DownstreamPayload()
     down.command = command
-    down.seqId = seq_id
+    down.seqId = down_seq_id
     down.payloadData = payload_data
     plain = down.SerializeToString()
     header = PacketHeader_pb2.PacketHeader()
@@ -27,6 +28,7 @@ def make_downstream_frame(command: str, payload_data: bytes = b'', *, seq_id: in
     header.instanceId = instance_id
     header.decodedPayloadLen = len(plain)
     header.encryptionMode = key_mode
+    header.flags = flags
     header.seqId = seq_id if header_seq_id is None else header_seq_id
     if key_mode and key is not None:
         encrypted = _aes_encrypt(key, plain)

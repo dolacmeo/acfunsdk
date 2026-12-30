@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import os
-import queue
-import time
+import threading
 
 import pytest
 
@@ -33,16 +32,22 @@ def test_real_live_ws_receives_event_and_closes():
             pytest.skip('no live room available')
         room.start(timeout=15)
         try:
-            seen = None
-            deadline = time.time() + 15
-            while time.time() < deadline:
+            found = []
+            events = room.events()
+
+            def _consume():
                 try:
-                    event = room._events.get(timeout=0.5)
-                except queue.Empty:
-                    continue
-                if event.kind in ('action', 'state'):
-                    seen = event
-                    break
+                    for event in events:
+                        if event.kind in ('action', 'state'):
+                            found.append(event)
+                            break
+                except Exception:
+                    pass
+
+            consumer = threading.Thread(target=_consume, daemon=True)
+            consumer.start()
+            consumer.join(15.0)
+            seen = found[0] if found else None
             assert seen is not None
         finally:
             room.close()

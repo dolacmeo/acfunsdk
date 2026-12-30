@@ -154,12 +154,10 @@ class AcFun:
         from ..ws.im import AcIM
         if not self.acer.is_logined:
             raise NotInCar("先登录啊！")
-        client = AcIM(
-            self.acer,
-            auth_provider=AcerCredentialAdapter(self.acer, stable_did=True),
-            image_uploader=AcerImageUploader(self.acer),
-            **kwargs,
-        )
+        kwargs.pop('acer', None)
+        kwargs.setdefault('auth_provider', AcerCredentialAdapter(self.acer, stable_did=True))
+        kwargs.setdefault('image_uploader', AcerImageUploader(self.acer))
+        client = AcIM(self.acer, **kwargs)
         register = getattr(self.acer, '_register_ws_session', None)
         if callable(register):
             register(client)
@@ -250,15 +248,20 @@ class AcFun:
                 return self.AcSearch(keyword, s_type if s_type in AcSearch.search_types else None)
         # 排行、番剧
         for link_name in ['rank', 'bangumi_list']:
-            if url_str.startswith(AcSource.routes[link_name]):
-                ends = url_str[len(AcSource.routes[link_name]):]
+            route = AcSource.routes[link_name]
+            matched = url_str.startswith(route)
+            if link_name == 'rank' and not matched:
+                bare = route.rstrip('/')
+                matched = url_str == bare or url_str.startswith(bare + '?')
+            if matched:
+                ends = url_str[len(route):]
                 if link_name == 'bangumi_list':
                     return self.AcBangumiList()
                 elif link_name == 'rank':
                     q = parse.parse_qs(parse.urlsplit(url_str).query)
                     kw = {
-                        'cid': None if q.get('pcid', "-1") == "-1" else int(q['pcid'][0]),
-                        'sub_cid': None if q.get('cid', "-1") == "-1" else int(q['cid'][0]),
+                        'cid': None if q.get('pcid', ["-1"])[0] == "-1" else int(q['pcid'][0]),
+                        'sub_cid': None if q.get('cid', ["-1"])[0] == "-1" else int(q['cid'][0]),
                         'date_range': q.get("range", ['DAY'])[0],
                     }
                     return self.AcRank(**kw)

@@ -2,7 +2,7 @@
 """WebSocket 异常：沿用 acfunsdk 现有异常语义。"""
 from __future__ import annotations
 
-from ..exceptions import AcExploded, TingBuDong
+from ..exceptions import AcExploded, WabbyWabbo
 
 __all__ = (
     'WSConnectionError',
@@ -27,8 +27,8 @@ class WSTimeoutError(WSConnectionError):
     """WebSocket 请求超时。"""
 
 
-class WSProtocolError(TingBuDong):
-    """WebSocket 帧或协议数据无法解析（继承 TingBuDong）。"""
+class WSProtocolError(WabbyWabbo):
+    """WebSocket 帧或协议数据无法解析（继承 WabbyWabbo）。"""
 
 
 class WSRemoteError(WSProtocolError):

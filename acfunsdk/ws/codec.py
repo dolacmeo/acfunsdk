@@ -8,6 +8,8 @@ import json
 import threading
 import time
 import zlib
+from types import MappingProxyType
+from typing import Any
 
 from Crypto import Random
 from Crypto.Cipher import AES
@@ -19,8 +21,8 @@ from .auth import RoomSnapshot, WsAuth
 from .exceptions import WSProtocolError, WSRemoteError
 from ._proto import (
     PacketHeader_pb2, TokenInfo_pb2, UpstreamPayload_pb2, DownstreamPayload_pb2,
-    RegisterRequest_pb2, ClientConfigGetRequest_pb2, ClientConfigGetResponse_pb2,
-    KeepAliveRequest_pb2, KeepAliveResponse_pb2, PingRequest_pb2, SessionListRequest_pb2, SessionListResponse_pb2, SessionCreateRequest_pb2, SessionCreateResponse_pb2, SessionRemoveRequest_pb2,
+    RegisterRequest_pb2, RegisterResponse_pb2, ClientConfigGetRequest_pb2, ClientConfigGetResponse_pb2,
+    KeepAliveRequest_pb2, KeepAliveResponse_pb2, PingRequest_pb2, SessionListRequest_pb2, SessionListResponse_pb2, SessionCreateRequest_pb2, SessionCreateResponse_pb2, SessionRemoveRequest_pb2, SendMessageResponse_pb2,
     PullOldRequest_pb2, PullOldResponse_pb2, Message_pb2, Image_pb2, Text_pb2, GroupMemberListGetRequest_pb2, GroupMemberListGetResponse_pb2,
     ZtLiveCsCmd_pb2, ZtLiveCsEnterRoom_pb2, ZtLiveCsHeartbeat_pb2, ZtLiveScMessage_pb2,
     ZtLiveCsUserExit_pb2,
@@ -46,8 +48,9 @@ from ._proto import (
 __author__ = 'dolacmeo'
 
 __all__ = (
-    'ProtosMaker', 'ProtosMap', 'message_to_dict', 'decode_frame', 'decode_frame_dict',
-    'parse_signal_payload', 'build_push_ack_frame', 'GZIP_LIMIT',
+    'ProtosMaker', 'ProtosMap', 'message_to_dict', 'decode_frame_dict',
+    'decode_downstream_payload', 'parse_signal_payload', 'build_push_ack_frame', 'GZIP_LIMIT',
+    'decompress_gzip',
 )
 
 GZIP_LIMIT = 8 * 1024 * 1024
@@ -66,72 +69,82 @@ def _next_client_seq() -> int:
         return _CLIENT_SEQ
 
 
+def _freeze(mapping):
+    """把映射冻结为只读 MappingProxyType（嵌套 dict 一并冻结）。"""
+    return MappingProxyType({k: (MappingProxyType(v) if isinstance(v, dict) else v) for k, v in mapping.items()})
+
+
+COMMAND_RULES = MappingProxyType({
+    'Basic.ClientConfigGet': ClientConfigGetResponse_pb2.ClientConfigGetResponse,
+    'Basic.KeepAlive': KeepAliveResponse_pb2.KeepAliveResponse,
+    'Message.Session': SessionListResponse_pb2.SessionListResponse,
+    'Group.UserGroupList': GroupMemberListGetResponse_pb2.GroupMemberListGetResponse,
+    'Message.PullOld': PullOldResponse_pb2.PullOldResponse,
+    'Session.Create': SessionCreateResponse_pb2.SessionCreateResponse,
+    'Message.Send': SendMessageResponse_pb2.SendMessageResponse,
+    'Push.Message': Message_pb2.Message,
+    'Message.SessionRemove': None,
+    'Basic.Unregister': None,
+})
+LIVE_ACKS = MappingProxyType({
+    'ZtLiveCsEnterRoomAck': ZtLiveCsEnterRoom_pb2.ZtLiveCsEnterRoomAck,
+    'ZtLiveCsHeartbeatAck': ZtLiveCsHeartbeat_pb2.ZtLiveCsHeartbeatAck,
+    'ZtLiveCsUserExitAck': ZtLiveCsUserExit_pb2.ZtLiveCsUserExitAck,
+})
+_LIVE_MESSAGES_RAW = {
+    'ZtLiveScActionSignal': ZtLiveScActionSignal_pb2.ZtLiveScActionSignal,
+    'ZtLiveScActionSignal.loader': {
+        'CommonActionSignalComment': CommonActionSignalComment_pb2.CommonActionSignalComment,
+        'CommonActionSignalLike': CommonActionSignalLike_pb2.CommonActionSignalLike,
+        'CommonActionSignalUserEnterRoom': CommonActionSignalUserEnterRoom_pb2.CommonActionSignalUserEnterRoom,
+        'CommonActionSignalUserFollowAuthor': CommonActionSignalUserFollowAuthor_pb2.CommonActionSignalUserFollowAuthor,
+        'AcfunActionSignalThrowBanana': acfun_live_pb2.AcfunActionSignalThrowBanana,
+        'CommonActionSignalGift': CommonActionSignalGift_pb2.CommonActionSignalGift,
+        'CommonActionSignalRichText': CommonActionSignalRichText_pb2.CommonActionSignalRichText,
+        'AcfunActionSignalJoinClub': acfun_live_pb2.AcfunActionSignalJoinClub,
+    },
+    'ZtLiveScStateSignal': ZtLiveScStateSignal_pb2.ZtLiveScStateSignal,
+    'ZtLiveScStateSignal.loader': {
+        'AcfunStateSignalDisplayInfo': acfun_live_pb2.AcfunStateSignalDisplayInfo,
+        'CommonStateSignalDisplayInfo': CommonStateSignalDisplayInfo_pb2.CommonStateSignalDisplayInfo,
+        'CommonStateSignalTopUsers': CommonStateSignalTopUsers_pb2.CommonStateSignalTopUsers,
+        'CommonStateSignalRecentComment': CommonStateSignalRecentComment_pb2.CommonStateSignalRecentComment,
+        'CommonStateSignalChatCall': CommonStateSignalChatCall_pb2.CommonStateSignalChatCall,
+        'CommonStateSignalChatAccept': CommonStateSignalChatAccept_pb2.CommonStateSignalChatAccept,
+        'CommonStateSignalChatReady': CommonStateSignalChatReady_pb2.CommonStateSignalChatReady,
+        'CommonStateSignalChatEnd': CommonStateSignalChatEnd_pb2.CommonStateSignalChatEnd,
+        'CommonStateSignalCurrentRedpackList': CommonStateSignalCurrentRedpackList_pb2.CommonStateSignalCurrentRedpackList,
+        'CommonStateSignalAuthorChatCall': CommonStateSignalAuthorChatCall_pb2.CommonStateSignalAuthorChatCall,
+        'CommonStateSignalAuthorChatAccept': CommonStateSignalAuthorChatAccept_pb2.CommonStateSignalAuthorChatAccept,
+        'CommonStateSignalAuthorChatReady': CommonStateSignalAuthorChatReady_pb2.CommonStateSignalAuthorChatReady,
+        'CommonStateSignalAuthorChatEnd': CommonStateSignalAuthorChatEnd_pb2.CommonStateSignalAuthorChatEnd,
+        'CommonStateSignalAuthorChatChangeSoundConfig': CommonStateSignalAuthorChatChangeSoundConfig_pb2.CommonStateSignalAuthorChatChangeSoundConfig,
+        'CommonStateSignalPKAccept': CommonStateSignalPKAccept_pb2.CommonStateSignalPKAccept,
+        'CommonStateSignalPKInvitation': CommonStateSignalPKInvitation_pb2.CommonStateSignalPKInvitation,
+        'CommonStateSignalPKReady': CommonStateSignalPKReady_pb2.CommonStateSignalPKReady,
+        'CommonStateSignalPKSoundConfigChanged': CommonStateSignalPKSoundConfigChanged_pb2.CommonStateSignalPKSoundConfigChanged,
+        'CommonStateSignalPkEnd': CommonStateSignalPkEnd_pb2.CommonStateSignalPkEnd,
+        'CommonStateSignalPkStatistic': CommonStateSignalPkStatistic_pb2.CommonStateSignalPkStatistic,
+        'CommonStateSignalWishSheetCurrentState': CommonStateSignalWishSheetCurrentState_pb2.CommonStateSignalWishSheetCurrentState,
+    },
+    'ZtLiveScNotifySignal': ZtLiveScNotifySignal_pb2.ZtLiveScNotifySignal,
+    'ZtLiveScNotifySignal.loader': {
+        'CommonNotifySignalKickedOut': CommonNotifySignalKickedOut_pb2.CommonNotifySignalKickedOut,
+        'CommonNotifySignalViolationAlert': CommonNotifySignalViolationAlert_pb2.CommonNotifySignalViolationAlert,
+        'CommonNotifySignalLiveManagerState': CommonNotifySignalLiveManagerState_pb2.CommonNotifySignalLiveManagerState,
+    },
+    'ZtLiveScStatusChanged': ZtLiveScStatusChanged_pb2.ZtLiveScStatusChanged,
+    'ZtLiveScTicketInvalid': ZtLiveScTicketInvalid_pb2.ZtLiveScTicketInvalid,
+}
+LIVE_MESSAGES = _freeze(_LIVE_MESSAGES_RAW)
+
+
 class ProtosMap:
-    """命令与 Protobuf 类型的映射，以及直播信号的 payload 解析器。"""
+    """命令与 Protobuf 类型的映射，以及直播信号的 payload 解析器（只读常量）。"""
 
-    command_rules = {
-        'Basic.ClientConfigGet': ClientConfigGetResponse_pb2.ClientConfigGetResponse,
-        'Basic.KeepAlive': KeepAliveResponse_pb2.KeepAliveResponse,
-        'Message.Session': SessionListResponse_pb2.SessionListResponse,
-        'Group.UserGroupList': GroupMemberListGetResponse_pb2.GroupMemberListGetResponse,
-        'Message.PullOld': PullOldResponse_pb2.PullOldResponse,
-        'Session.Create': SessionCreateResponse_pb2.SessionCreateResponse,
-        'Message.Send': Message_pb2.Message,
-        'Push.Message': Message_pb2.Message,
-        'Message.SessionRemove': None,
-        'Basic.Unregister': None,
-    }
-    live_acks = {
-        'ZtLiveCsEnterRoomAck': ZtLiveCsEnterRoom_pb2.ZtLiveCsEnterRoomAck,
-        'ZtLiveCsHeartbeatAck': ZtLiveCsHeartbeat_pb2.ZtLiveCsHeartbeatAck,
-        'ZtLiveCsUserExitAck': ZtLiveCsUserExit_pb2.ZtLiveCsUserExitAck,
-    }
-    live_messages = {
-        'ZtLiveScActionSignal': ZtLiveScActionSignal_pb2.ZtLiveScActionSignal,
-        'ZtLiveScActionSignal.loader': {
-            'CommonActionSignalComment': CommonActionSignalComment_pb2.CommonActionSignalComment,
-            'CommonActionSignalLike': CommonActionSignalLike_pb2.CommonActionSignalLike,
-            'CommonActionSignalUserEnterRoom': CommonActionSignalUserEnterRoom_pb2.CommonActionSignalUserEnterRoom,
-            'CommonActionSignalUserFollowAuthor': CommonActionSignalUserFollowAuthor_pb2.CommonActionSignalUserFollowAuthor,
-            'AcfunActionSignalThrowBanana': acfun_live_pb2.AcfunActionSignalThrowBanana,
-            'CommonActionSignalGift': CommonActionSignalGift_pb2.CommonActionSignalGift,
-            'CommonActionSignalRichText': CommonActionSignalRichText_pb2.CommonActionSignalRichText,
-            'AcfunActionSignalJoinClub': acfun_live_pb2.AcfunActionSignalJoinClub,
-        },
-        'ZtLiveScStateSignal': ZtLiveScStateSignal_pb2.ZtLiveScStateSignal,
-        'ZtLiveScStateSignal.loader': {
-            'AcfunStateSignalDisplayInfo': acfun_live_pb2.AcfunStateSignalDisplayInfo,
-            'CommonStateSignalDisplayInfo': CommonStateSignalDisplayInfo_pb2.CommonStateSignalDisplayInfo,
-            'CommonStateSignalTopUsers': CommonStateSignalTopUsers_pb2.CommonStateSignalTopUsers,
-            'CommonStateSignalRecentComment': CommonStateSignalRecentComment_pb2.CommonStateSignalRecentComment,
-            'CommonStateSignalChatCall': CommonStateSignalChatCall_pb2.CommonStateSignalChatCall,
-            'CommonStateSignalChatAccept': CommonStateSignalChatAccept_pb2.CommonStateSignalChatAccept,
-            'CommonStateSignalChatReady': CommonStateSignalChatReady_pb2.CommonStateSignalChatReady,
-            'CommonStateSignalChatEnd': CommonStateSignalChatEnd_pb2.CommonStateSignalChatEnd,
-            'CommonStateSignalCurrentRedpackList': CommonStateSignalCurrentRedpackList_pb2.CommonStateSignalCurrentRedpackList,
-            'CommonStateSignalAuthorChatCall': CommonStateSignalAuthorChatCall_pb2.CommonStateSignalAuthorChatCall,
-            'CommonStateSignalAuthorChatAccept': CommonStateSignalAuthorChatAccept_pb2.CommonStateSignalAuthorChatAccept,
-            'CommonStateSignalAuthorChatReady': CommonStateSignalAuthorChatReady_pb2.CommonStateSignalAuthorChatReady,
-            'CommonStateSignalAuthorChatEnd': CommonStateSignalAuthorChatEnd_pb2.CommonStateSignalAuthorChatEnd,
-            'CommonStateSignalAuthorChatChangeSoundConfig': CommonStateSignalAuthorChatChangeSoundConfig_pb2.CommonStateSignalAuthorChatChangeSoundConfig,
-            'CommonStateSignalPKAccept': CommonStateSignalPKAccept_pb2.CommonStateSignalPKAccept,
-            'CommonStateSignalPKInvitation': CommonStateSignalPKInvitation_pb2.CommonStateSignalPKInvitation,
-            'CommonStateSignalPKReady': CommonStateSignalPKReady_pb2.CommonStateSignalPKReady,
-            'CommonStateSignalPKSoundConfigChanged': CommonStateSignalPKSoundConfigChanged_pb2.CommonStateSignalPKSoundConfigChanged,
-            'CommonStateSignalPkEnd': CommonStateSignalPkEnd_pb2.CommonStateSignalPkEnd,
-            'CommonStateSignalPkStatistic': CommonStateSignalPkStatistic_pb2.CommonStateSignalPkStatistic,
-            'CommonStateSignalWishSheetCurrentState': CommonStateSignalWishSheetCurrentState_pb2.CommonStateSignalWishSheetCurrentState,
-        },
-        'ZtLiveScNotifySignal': ZtLiveScNotifySignal_pb2.ZtLiveScNotifySignal,
-        'ZtLiveScNotifySignal.loader': {
-            'CommonNotifySignalKickedOut': CommonNotifySignalKickedOut_pb2.CommonNotifySignalKickedOut,
-            'CommonNotifySignalViolationAlert': CommonNotifySignalViolationAlert_pb2.CommonNotifySignalViolationAlert,
-            'CommonNotifySignalLiveManagerState': CommonNotifySignalLiveManagerState_pb2.CommonNotifySignalLiveManagerState,
-        },
-        'ZtLiveScStatusChanged': ZtLiveScStatusChanged_pb2.ZtLiveScStatusChanged,
-        'ZtLiveScTicketInvalid': ZtLiveScTicketInvalid_pb2.ZtLiveScTicketInvalid,
-    }
-
+    command_rules = COMMAND_RULES
+    live_acks = LIVE_ACKS
+    live_messages = LIVE_MESSAGES
 
 def message_to_dict(message) -> dict:
     """把 protobuf 消息转换为 camelCase dict；bytes 字段由 MessageToJson 转为 base64。"""
@@ -154,17 +167,23 @@ def parse_signal_payload(msg_type: str, signal: str, payload: bytes) -> dict | N
     if loader is None:
         return None
     message = loader()
-    message.ParseFromString(payload)
+    try:
+        message.ParseFromString(payload)
+    except DecodeError as exc:
+        raise WSProtocolError(f'{loader.__name__} 解析失败: {exc}') from exc
     return message_to_dict(message)
 
 
-def _decode_key(value: str | bytes) -> bytes:
+def _decode_key(value: str | bytes | bytearray) -> bytes:
     if isinstance(value, (bytes, bytearray)):
-        return bytes(value)
-    try:
-        key = base64.standard_b64decode(value)
-    except Exception as exc:
-        raise WSProtocolError(f'ssecurity 不是合法 base64: {exc}') from exc
+        key = bytes(value)
+    elif isinstance(value, str):
+        try:
+            key = base64.b64decode(value, validate=True)
+        except Exception as exc:
+            raise WSProtocolError(f'ssecurity 不是合法 base64: {exc}') from exc
+    else:
+        raise WSProtocolError(f'ssecurity 类型无效: {type(value).__name__}')
     if len(key) not in (16, 24, 32):
         raise WSProtocolError(f'AES 密钥长度无效: {len(key)} 字节')
     return key
@@ -194,6 +213,38 @@ def _aes_decrypt(key: bytes, data: bytes) -> bytes:
         raise WSProtocolError('AES-CBC 解密失败') from exc
 
 
+def decompress_gzip(data: bytes, limit: int = GZIP_LIMIT) -> bytes:
+    """解压 gzip 直播推送 payload：限制总输出不超过 limit 并校验流完整性。"""
+    if not data:
+        raise WSProtocolError('直播推送 gzip 数据为空')
+    out = bytearray()
+    remaining = bytes(data)
+    try:
+        while remaining:
+            obj = zlib.decompressobj(16 + zlib.MAX_WBITS)
+            budget = limit - len(out)
+            if budget < 0:
+                raise WSProtocolError('直播推送解压后超过 8 MiB 限制')
+            chunk = obj.decompress(remaining, budget + 1)
+            if len(chunk) > budget or obj.unconsumed_tail:
+                raise WSProtocolError('直播推送解压后超过 8 MiB 限制')
+            out += chunk
+            tail = obj.flush()
+            out += tail
+            if len(out) > limit:
+                raise WSProtocolError('直播推送解压后超过 8 MiB 限制')
+            if not obj.eof:
+                raise WSProtocolError('直播推送 gzip 数据不完整（截断）')
+            remaining = obj.unused_data
+            if remaining and not remaining.startswith(b'\x1f\x8b'):
+                raise WSProtocolError('直播推送 gzip 尾部存在多余数据')
+    except WSProtocolError:
+        raise
+    except Exception as exc:
+        raise WSProtocolError(f'直播推送 gzip 解压失败: {exc}') from exc
+    return bytes(out)
+
+
 def decode_frame(raw: bytes, auth: WsAuth, session_key: bytes | None, direction: str = 'downstream'):
     """校验并解码一帧；direction 为 downstream（默认）或 upstream。返回 (header, payload_obj)。"""
     if len(raw) < HEADER_OFFSET:
@@ -212,8 +263,11 @@ def decode_frame(raw: bytes, auth: WsAuth, session_key: bytes | None, direction:
         header.ParseFromString(raw[HEADER_OFFSET:HEADER_OFFSET + header_len])
     except DecodeError as exc:
         raise WSProtocolError(f'PacketHeader 解析失败: {exc}') from exc
-    if int(header.encodingType) == 1:
+    encoding_type = int(header.encodingType)
+    if encoding_type == 1:
         raise WSProtocolError('不支持 LZ4 编码的帧')
+    if encoding_type != 0:
+        raise WSProtocolError(f'不支持的编码类型: {encoding_type}')
     frame_payload = raw[HEADER_OFFSET + header_len:total]
     mode = int(header.encryptionMode)
     if mode == 0:
@@ -243,12 +297,78 @@ def decode_frame_dict(raw: bytes, auth: WsAuth, session_key: bytes | None, direc
     return {'header': message_to_dict(header), 'payload': message_to_dict(payload)}
 
 
-class ProtosMaker:
-    """构造 WebSocket 帧并解析直播信号；保留旧版 Request 方法名。"""
+def decode_downstream_payload(header, payload, protos: 'ProtosMaker'):
+    """把 DownstreamPayload 解析为旧版兼容的业务结果 (seq_id, command, result)。"""
+    seq_id = int(getattr(header, 'seqId', 0) or 0)
+    command = getattr(payload, 'command', '')
+    error_code = int(getattr(payload, 'errorCode', 0) or 0)
+    if error_code:
+        raise WSRemoteError(getattr(payload, 'errorMsg', '') or f'error {error_code}',
+                            code=error_code, command=command, seq_id=seq_id)
+    if command == 'Basic.Register':
+        reg = _parse_message(RegisterResponse_pb2.RegisterResponse, payload.payloadData)
+        protos.apply_register(reg, header)
+        return seq_id, command, message_to_dict(reg)
+    if command == 'Global.ZtLiveInteractive.CsCmd':
+        cmd_ack = _parse_message(ZtLiveCsCmd_pb2.ZtLiveCsCmdAck, payload.payloadData)
+        ack_type = cmd_ack.cmdAckType
+        if int(cmd_ack.errorCode):
+            raise WSRemoteError(cmd_ack.errorMsg or f'CsCmd error {int(cmd_ack.errorCode)}',
+                                code=int(cmd_ack.errorCode), command=command, seq_id=seq_id)
+        if ack_type in ProtosMap.live_acks:
+            msg = _parse_message(ProtosMap.live_acks[ack_type], cmd_ack.payload)
+            return seq_id, f'LiveCmd.{ack_type}', message_to_dict(msg)
+        return seq_id, command, message_to_dict(cmd_ack)
+    if command == 'Push.ZtLiveInteractive.Message':
+        live_push = _parse_message(ZtLiveScMessage_pb2.ZtLiveScMessage, payload.payloadData)
+        msg_type = live_push.messageType
+        msg_payload = bytes(live_push.payload)
+        if int(live_push.compressionType) == 2:
+            msg_payload = decompress_gzip(msg_payload)
+        if msg_type in ('ZtLiveScActionSignal', 'ZtLiveScStateSignal', 'ZtLiveScNotifySignal'):
+            container_cls = ProtosMap.live_messages.get(msg_type)
+            items = []
+            if container_cls is not None:
+                container = _parse_message(container_cls, msg_payload)
+                for item in container.item:
+                    signal = item.signalType
+                    payloads = item.payload
+                    if isinstance(payloads, (bytes, bytearray)):
+                        payloads = [bytes(payloads)]
+                    for raw_item in payloads:
+                        parsed = None
+                        try:
+                            parsed = parse_signal_payload(msg_type, signal, bytes(raw_item))
+                        except Exception:
+                            parsed = None
+                        items.append({'signal': f'{msg_type}.{signal}', 'payload': parsed})
+            return seq_id, f'LivePush.{msg_type}', items
+        if msg_type == 'ZtLiveScStatusChanged':
+            msg = _parse_message(ZtLiveScStatusChanged_pb2.ZtLiveScStatusChanged, msg_payload)
+            return seq_id, f'LivePush.{msg_type}', [message_to_dict(msg)]
+        if msg_type == 'ZtLiveScTicketInvalid':
+            msg = _parse_message(ZtLiveScTicketInvalid_pb2.ZtLiveScTicketInvalid, msg_payload)
+            return seq_id, f'LivePush.{msg_type}', [message_to_dict(msg)]
+        return seq_id, f'LivePush.{msg_type}', [
+            {'message_type': msg_type, 'payload': base64.standard_b64encode(msg_payload).decode()}
+        ]
+    proto_cls = ProtosMap.command_rules.get(command)
+    if proto_cls is not None:
+        msg = _parse_message(proto_cls, payload.payloadData)
+        return seq_id, command, message_to_dict(msg)
+    return seq_id, command, base64.standard_b64encode(payload.payloadData).decode()
 
-    def __init__(self, auth: WsAuth, role: str = 'live', kpn: str | None = None, kpf: str | None = None,
-                 sub_biz: str | None = None):
-        self.auth = auth
+
+class ProtosMaker:
+    """构造 WebSocket 帧并解析直播信号；保留旧版 Request 方法名与调用方式。"""
+
+    def __init__(self, auth, role='live', kpn: str | None = None, kpf: str | None = None,
+                 sub_biz: str | None = None, task_callback=None):
+        if callable(role):
+            task_callback = role
+            role = 'live'
+        self._acer = None if isinstance(auth, WsAuth) else auth
+        self.auth = self._coerce_auth(auth)
         self.role = role
         if role == 'im':
             default_kpn, default_kpf, default_sub = 'ACFUN_APP', 'PC_WEB', ''
@@ -257,20 +377,48 @@ class ProtosMaker:
         self.kpn = kpn or default_kpn
         self.kpf = kpf or default_kpf
         self.sub_biz = default_sub if sub_biz is None else sub_biz
+        self.task_callback = task_callback
         self.app_id = 0
         self.instance_id = 0
         self.seq_id = 0
         self.session_key: bytes | None = None
+        self.client_config = None
+        self.image_uploader: Any = None
+        self._live_room: RoomSnapshot | None = None
+        self._live_ticket = ''
+        self._heartbeat_seq = 0
         self._lock = threading.RLock()
 
+    @staticmethod
+    def _coerce_auth(auth) -> WsAuth:
+        if isinstance(auth, WsAuth):
+            return auth
+        if hasattr(auth, 'tokens') or hasattr(auth, 'uid'):
+            tokens = getattr(auth, 'tokens', None) or {}
+            uid = getattr(auth, 'uid', 0)
+            try:
+                uid_int = int(uid) if uid not in (None, '') else 0
+            except (TypeError, ValueError):
+                uid_int = 0
+            return WsAuth(
+                uid=uid_int,
+                did=str(getattr(auth, 'did', '') or ''),
+                is_logined=bool(getattr(auth, 'is_logined', False)),
+                ssecurity=str(tokens.get('ssecurity', '') or ''),
+                visitor_st=str(tokens.get('visitor_st', '') or ''),
+                api_st=str(tokens.get('api_st', '') or ''),
+            )
+        raise WSProtocolError('ProtosMaker 需要 WsAuth 或 Acer 实例')
+
     def apply_register(self, register_response, header=None):
-        """保存 RegisterResponse 返回的 sessKey/instanceId/appId。"""
-        if header is not None:
-            self.app_id = int(getattr(header, 'appId', 0) or 0)
-        self.instance_id = int(getattr(register_response, 'instanceId', 0) or 0)
-        sess_key = getattr(register_response, 'sessKey', b'')
-        if sess_key:
-            self.session_key = bytes(sess_key)
+        """保存 RegisterResponse 返回的 sessKey/instanceId/appId（IM 保持 AppId=0）。"""
+        with self._lock:
+            if header is not None and self.role != 'im':
+                self.app_id = int(getattr(header, 'appId', 0) or 0)
+            self.instance_id = int(getattr(register_response, 'instanceId', 0) or 0)
+            sess_key = getattr(register_response, 'sessKey', b'')
+            if sess_key:
+                self.session_key = bytes(sess_key)
 
     def _next_seq(self) -> int:
         with self._lock:
@@ -284,15 +432,18 @@ class ProtosMaker:
             payload_bytes = bytes(payload)
         elif payload is None:
             payload_bytes = b''
-        else:
+        elif hasattr(payload, 'SerializeToString'):
             payload_bytes = payload.SerializeToString()
+        else:
+            raise WSProtocolError(f'不支持的 payload 类型: {type(payload).__name__}')
         with self._lock:
             if seq_id is not None:
                 seq = int(seq_id)
             elif increment:
                 seq = self._next_seq()
             else:
-                seq = self.seq_id
+                # 与上游 PushMessageResponse 一致：UpstreamPayload.seqId 为“下一个待用 seq”，不递增计数器
+                seq = self.seq_id + 1
             upstream = UpstreamPayload_pb2.UpstreamPayload()
             upstream.command = command
             upstream.seqId = seq
@@ -302,7 +453,10 @@ class ProtosMaker:
             payload_body = upstream.SerializeToString()
             header = PacketHeader_pb2.PacketHeader()
             header.appId = self.app_id
-            header.uid = self.auth.uid
+            try:
+                header.uid = int(self.auth.uid)
+            except (TypeError, ValueError) as exc:
+                raise WSProtocolError(f'uid 类型无效: {self.auth.uid!r}') from exc
             header.instanceId = self.instance_id
             header.decodedPayloadLen = len(payload_body)
             header.encryptionMode = key_mode
@@ -343,7 +497,10 @@ class ProtosMaker:
         payload.instanceId = self.instance_id
         payload.ztCommonInfo.kpn = self.kpn
         payload.ztCommonInfo.kpf = self.kpf
-        payload.ztCommonInfo.uid = self.auth.uid
+        try:
+            payload.ztCommonInfo.uid = int(self.auth.uid)
+        except (TypeError, ValueError) as exc:
+            raise WSProtocolError(f'uid 类型无效: {self.auth.uid!r}') from exc
         payload.ztCommonInfo.did = self.auth.did
         return self.encode('Basic.Register', payload, key_mode=1)
 
@@ -371,7 +528,7 @@ class ProtosMaker:
         return self.encode('Basic.Ping', payload, key_mode=2)
 
     def PushAck_Request(self, header_seq_id: int):
-        """构造 Push Ack：PacketHeader.seqId 回显，UpstreamPayload.seqId 保持当前值。"""
+        """构造 Push Ack：PacketHeader.seqId 回显，UpstreamPayload.seqId 为下一个待用 seq（不递增）。"""
         return self.encode('Push.ZtLiveInteractive.Message', b'', key_mode=2, sub_biz='mainApp',
                            increment=False, header_seq_id=header_seq_id)
 
@@ -404,13 +561,16 @@ class ProtosMaker:
         payload.syncCookie.syncOffset = -1
         return self.encode('Group.UserGroupList', payload, key_mode=2, sub_biz='')
 
-    def MessagePullOld_Request(self, uid: int, min_seq: int, max_seq: int, count: int = 10):
-        """构造 Message.PullOld 请求。"""
+    def MessagePullOld_Request(self, uid: int, minSeq: int | None = None, maxSeq: int | None = None,
+                               count: int = 10, *, min_seq: int | None = None, max_seq: int | None = None):
+        """构造 Message.PullOld 请求（兼容 minSeq/maxSeq 与 min_seq/max_seq 两种参数名）。"""
+        lo = min_seq if min_seq is not None else (minSeq if minSeq is not None else 0)
+        hi = max_seq if max_seq is not None else (maxSeq if maxSeq is not None else 0)
         payload = PullOldRequest_pb2.PullOldRequest()
         payload.target.appId = 0
         payload.target.uid = int(uid)
-        payload.minSeq = int(min_seq)
-        payload.maxSeq = int(max_seq)
+        payload.minSeq = int(lo)
+        payload.maxSeq = int(hi)
         payload.count = int(count)
         payload.targetId = int(uid)
         payload.strTargetId = str(uid)
@@ -423,7 +583,7 @@ class ProtosMaker:
         payload.clientSeqId = _next_client_seq()
         payload.timestampMs = now_ms
         payload.fromUser.appId = 13
-        payload.fromUser.uid = self.auth.uid
+        payload.fromUser.uid = int(self.auth.uid)
         payload.targetId = int(target_uid)
         payload.toUser.appId = 13
         payload.toUser.uid = int(target_uid)
@@ -438,42 +598,113 @@ class ProtosMaker:
         text.text = content
         return self.Message_Request(target_uid, text.SerializeToString(), content_type=0)
 
-    def MessageImage_Request(self, target_uid: int, image_uri: str, image_data: bytes):
-        """构造发送图片私信的请求。"""
+    def MessageImage_Request(self, target_uid: int, image_uri, image_data: bytes | None = None):
+        """构造发送图片私信的请求；旧版两参调用需先设置 image_uploader。"""
+        if image_data is None:
+            if self.image_uploader is None and self._acer is not None:
+                try:
+                    from ._adapters import AcerImageUploader
+                    self.image_uploader = AcerImageUploader(self._acer)
+                except Exception:
+                    self.image_uploader = None
+            if self.image_uploader is None:
+                raise WSProtocolError(
+                    'MessageImage_Request 旧版两参调用需要先设置 image_uploader，或改用 (uid, image_uri, image_data)')
+            raw_data = bytes(image_uri)
+            upload = self.image_uploader.upload(int(target_uid), raw_data)
+            uri = upload.get('uri') if isinstance(upload, dict) else None
+            if not uri:
+                raise WSRemoteError(f'私信图片上传失败: {upload}', command='im_image_upload')
+            image_uri, image_data = uri, raw_data
         image = Image_pb2.Image()
-        image.uri = image_uri
+        image.uri = str(image_uri)
         image.width = 300
         image.height = 300
         image.contentLength = len(image_data)
         return self.Message_Request(target_uid, image.SerializeToString(), content_type=1)
 
-    def ZtLiveInteractive_CsCmd(self, cmd: str, cmd_payload, room: RoomSnapshot, ticket: str):
-        """构造 Global.ZtLiveInteractive.CsCmd 帧。"""
+    def ZtLiveInteractive_CsCmd(self, cmd: str, cmd_payload, room: RoomSnapshot | None = None, ticket: str | None = None):
+        """构造 Global.ZtLiveInteractive.CsCmd 帧（兼容旧版两参调用，使用当前直播上下文）。"""
+        if room is None:
+            room = self._live_room
+        if room is None:
+            raise WSProtocolError('尚未设置直播房间/票据，请先调用 set_live_context()')
+        live_id = getattr(room, 'live_id', None)
+        if live_id is None:
+            live_id = getattr(room, 'liveId', '')
+        if ticket is None:
+            ticket = self._live_ticket or ''
+            tickets = getattr(room, 'tickets', None) or getattr(room, 'availableTickets', None) or ()
+            if not ticket and tickets:
+                ticket = str(tickets[0])
         payload = ZtLiveCsCmd_pb2.ZtLiveCsCmd()
         payload.cmdType = cmd
         if cmd_payload is not None:
             payload.payload = cmd_payload.SerializeToString() if hasattr(cmd_payload, 'SerializeToString') else bytes(cmd_payload)
-        payload.liveId = room.live_id
-        payload.ticket = ticket
+        payload.liveId = str(live_id or '')
+        payload.ticket = str(ticket or '')
         return self.encode('Global.ZtLiveInteractive.CsCmd', payload, key_mode=2, sub_biz='mainApp')
 
-    def ZtLiveCsEnterRoom_Request(self, room: RoomSnapshot, ticket: str | None = None,
+    @staticmethod
+    def _coerce_room(room) -> RoomSnapshot:
+        if isinstance(room, RoomSnapshot):
+            return room
+        uid = getattr(room, 'author_uid', None)
+        if uid is None:
+            uid = getattr(room, 'uid', 0)
+        try:
+            uid_int = int(uid or 0)
+        except (TypeError, ValueError):
+            uid_int = 0
+        tickets = getattr(room, 'tickets', None)
+        if tickets is None:
+            tickets = getattr(room, 'availableTickets', None) or ()
+        live_id = getattr(room, 'live_id', None)
+        if live_id is None:
+            live_id = getattr(room, 'liveId', '')
+        attach = getattr(room, 'enter_room_attach', None)
+        if attach is None:
+            attach = getattr(room, 'enterRoomAttach', '')
+        return RoomSnapshot(
+            uid=uid_int, live_id=str(live_id or ''), create_time=0, is_open=True,
+            enter_room_attach=str(attach or ''), tickets=tuple(str(x) for x in tickets),
+            author_uid=uid_int,
+        )
+
+    def ZtLiveCsEnterRoom_Request(self, room, ticket: str | None = None,
                                   reconnect_count: int = 0, last_error_code: int = 0):
-        """构造进房请求。"""
+        """构造进房请求；ticket 缺省取房间的第一张可用票。"""
+        room = self._coerce_room(room)
         payload = ZtLiveCsEnterRoom_pb2.ZtLiveCsEnterRoom()
-        payload.isAuthor = self.auth.uid == room.author_uid
+        payload.isAuthor = int(self.auth.uid) == int(room.author_uid)
         payload.reconnectCount = int(reconnect_count)
         payload.lastErrorCode = int(last_error_code)
         payload.enterRoomAttach = room.enter_room_attach
         payload.clientLiveSdkVersion = 'kwai-acfun-live-link'
-        return self.ZtLiveInteractive_CsCmd('ZtLiveCsEnterRoom', payload, room, ticket or '')
+        if ticket is None:
+            ticket = room.tickets[0] if room.tickets else ''
+        self.set_live_context(room, ticket)
+        return self.ZtLiveInteractive_CsCmd('ZtLiveCsEnterRoom', payload, room, ticket)
 
-    def ZtLiveCsHeartbeat_Request(self, sequence: int, timestamp_ms: int | None = None):
-        """构造心跳请求。"""
+    def ZtLiveCsHeartbeat_Request(self, sequence: int | None = None, timestamp_ms: int | None = None):
+        """构造心跳请求；旧版无参调用使用当前直播上下文并自增心跳序号。"""
+        if sequence is None:
+            self._heartbeat_seq += 1
+            sequence = self._heartbeat_seq
+            if self.task_callback is not None:
+                try:
+                    self.task_callback(*self.ZtLiveInteractiveMessage_Request())
+                    if sequence % 5 == 4:
+                        self.task_callback(*self.KeepAlive_Request())
+                except Exception:
+                    pass
+        room = self._live_room
+        if room is None:
+            raise WSProtocolError('尚未设置直播房间/票据，请先调用 set_live_context()')
         payload = ZtLiveCsHeartbeat_pb2.ZtLiveCsHeartbeat()
         payload.clientTimestampMs = int(timestamp_ms if timestamp_ms is not None else time.time() * 1000)
         payload.sequence = int(sequence)
-        return self.ZtLiveInteractive_CsCmd('ZtLiveCsHeartbeat', payload, self._live_room, self._live_ticket)
+        return self.ZtLiveInteractive_CsCmd('ZtLiveCsHeartbeat', payload, room, self._live_ticket)
 
     def ZtLiveCsUserExit_Request(self, room: RoomSnapshot, ticket: str):
         """构造退房请求。"""
@@ -490,46 +721,26 @@ class ProtosMaker:
         self._live_room = room
         self._live_ticket = ticket
 
+    def decode_payload(self, header, payload):
+        """把已解码的 (header, DownstreamPayload) 转为 (seq_id, command, result)。"""
+        result = decode_downstream_payload(header, payload, self)
+        if self.task_callback is not None:
+            try:
+                seq_id, command, _ = result
+                if command.startswith('LivePush.'):
+                    # decode_downstream_payload 会把 Push.ZtLiveInteractive.Message 归一化为
+                    # LivePush.<msgType>，这里按原始 header seqId 回 Push Ack。
+                    self.task_callback(*self.ZtLiveInteractiveMessage_Request(seq_id))
+                elif command == 'LiveCmd.ZtLiveCsHeartbeatAck':
+                    self.task_callback(*self.ZtLiveCsHeartbeat_Request())
+            except Exception:
+                pass
+        return result
+
     def decode(self, message: bytes, direction: str = 'downstream'):
         """解码一帧并返回 (seq_id, command, result_dict 或 base64)。"""
         header, payload = decode_frame(message, self.auth, self.session_key, direction)
-        command = getattr(payload, 'command', '')
-        error_code = int(getattr(payload, 'errorCode', 0) or 0)
-        if error_code:
-            raise WSRemoteError(getattr(payload, 'errorMsg', '') or f'error {error_code}', code=error_code,
-                                command=command, seq_id=int(getattr(header, 'seqId', 0) or 0))
-        if command in ('Global.ZtLiveInteractive.CsCmd',):
-            cmd_ack = _parse_message(ZtLiveCsCmd_pb2.ZtLiveCsCmdAck, payload.payloadData)
-            ack_type = cmd_ack.cmdAckType
-            if ack_type in ProtosMap.live_acks:
-                cls = ProtosMap.live_acks[ack_type]
-                msg = _parse_message(cls, cmd_ack.payload)
-                return int(header.seqId), f'LiveCmd.{ack_type}', message_to_dict(msg)
-            return int(header.seqId), 'Global.ZtLiveInteractive.CsCmd', message_to_dict(cmd_ack)
-        if command == 'Push.ZtLiveInteractive.Message':
-            live_push = _parse_message(ZtLiveScMessage_pb2.ZtLiveScMessage, payload.payloadData)
-            msg_type = live_push.messageType
-            if int(live_push.compressionType) == 2:
-                try:
-                    obj = zlib.decompressobj(16 + zlib.MAX_WBITS)
-                    msg_payload = obj.decompress(bytes(live_push.payload), GZIP_LIMIT + 1)
-                    if len(msg_payload) > GZIP_LIMIT or obj.unconsumed_tail:
-                        raise WSProtocolError('直播推送解压后超过 8 MiB 限制')
-                    msg_payload += obj.flush()
-                    if len(msg_payload) > GZIP_LIMIT:
-                        raise WSProtocolError('直播推送解压后超过 8 MiB 限制')
-                except WSProtocolError:
-                    raise
-                except Exception as exc:
-                    raise WSProtocolError(f'直播推送 gzip 解压失败: {exc}') from exc
-            else:
-                msg_payload = bytes(live_push.payload)
-            return int(header.seqId), f'LivePush.{msg_type}', {'message_type': msg_type, 'payload': base64.standard_b64encode(msg_payload).decode()}
-        proto_cls = ProtosMap.command_rules.get(command)
-        if proto_cls is not None:
-            msg = _parse_message(proto_cls, payload.payloadData)
-            return int(header.seqId), command, message_to_dict(msg)
-        return int(header.seqId), command, base64.standard_b64encode(payload.payloadData).decode()
+        return self.decode_payload(header, payload)
 
 
 def build_push_ack_frame(auth: WsAuth, session_key: bytes, header_seq_id: int, seq_id: int = 0,

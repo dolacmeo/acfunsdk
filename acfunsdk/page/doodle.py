@@ -2,7 +2,7 @@
 """涂鸦页面（AcDoodle）对象。"""
 from .utils import json, Bs
 from .utils import AcSource, match1
-from ..exceptions import TingBuDong
+from ..exceptions import WabbyWabbo
 
 __author__ = 'dolacmeo'
 
@@ -45,11 +45,11 @@ class AcDoodle:
         self.doodle_title = self.page_obj.select_one('title').text
         json_text = match1(page_req.text, r"(?s)__schema__\s*=\s*'(\{.*?\})';")
         if json_text is None:
-            raise TingBuDong("涂鸦页面缺少 __schema__ 数据")
+            raise WabbyWabbo("涂鸦页面缺少 __schema__ 数据")
         try:
             self.raw_data = json.loads(json_text.replace(r'\\"', r'\"'))
         except json.JSONDecodeError as exc:
-            raise TingBuDong("涂鸦页面 __schema__ 解析失败") from exc
+            raise WabbyWabbo("涂鸦页面 __schema__ 解析失败") from exc
         root_id = self.raw_data['app']['data']['rootContainer']
         main_block = None
         for item_id in self.raw_data[root_id]['data']['children']:
@@ -117,7 +117,7 @@ class AcDoodle:
         api_req = self.acer._request("POST", AcSource.apis['doodle_vote'], json=data)
         api_data = api_req.json()
         if api_data.get("result") != 1:
-            raise TingBuDong(f"doodle_vote result={api_data.get('result')!r}")
+            raise WabbyWabbo(f"doodle_vote result={api_data.get('result')!r}")
         return api_data
 
     def comment_feed(self, pcursor: str | None = None) -> dict | None:
@@ -133,7 +133,7 @@ class AcDoodle:
         api_req = self.acer._request("POST", AcSource.apis['doodle_comment'], data=form)
         api_data = api_req.json()
         if api_data.get("result") != 1:
-            raise TingBuDong(f"doodle_comment result={api_data.get('result')!r}")
+            raise WabbyWabbo(f"doodle_comment result={api_data.get('result')!r}")
         return api_data
 
 

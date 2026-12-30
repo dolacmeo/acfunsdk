@@ -151,10 +151,9 @@ class AcLiveReader:
         if t is None or t == '':
             return ''
         text = str(t)
-        if len(text) > 10:
-            t = int(text[:10])
         try:
-            return time.strftime(f, time.localtime(int(t)))
+            value = int(text[:10]) if len(text) > 10 else int(t)
+            return time.strftime(f, time.localtime(value))
         except (TypeError, ValueError, OSError):
             return text
 

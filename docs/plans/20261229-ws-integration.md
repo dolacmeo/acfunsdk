@@ -36,7 +36,7 @@
   ```
 
 - 返回值沿用现有风格：原始 JSON 用 `dict`/`list`，成功用 `bool`，原始响应放 `raw_data`；公共 API 不暴露 protobuf 对象，事件 payload 用 dict，无法解析的原始数据放 `raw_data`。
-- 异常沿用现有体系：连接/超时继承 `AcExploded`，协议/数据继承 `TingBuDong`，未登录用 `NotInCar`，未开播用 `RuntimeError`（与 `LiveItem.m3u8_url` 一致）；不新增用户必须重新学习的顶层异常体系。
+- 异常沿用现有体系：连接/超时继承 `AcExploded`，协议/数据继承 `WabbyWabbo`，未登录用 `NotInCar`，未开播用 `RuntimeError`（与 `LiveItem.m3u8_url` 一致）；不新增用户必须重新学习的顶层异常体系。
 - 库代码不 `print`，统一 `logging`；打印只在 `AcLiveScreen`/示例；不使用类级可变默认值，状态放实例/连接内。
 - 公共 API 最小化：`_ports.py`、`_adapters.py`、`WsAuth`、`RoomSnapshot` 不导出；`acfunsdk/ws/__init__.py` 只导出用户直接使用的类、事件和异常。
 - 文档对齐 `docs/api.md` 现有表格（`成员 | 类型/签名 | 说明`）与 `docs/guide.md` 可运行示例；每个公开成员至少有一条说明和一个示例；README/开发文档同步。
@@ -164,7 +164,7 @@ websocket-client + pycryptodome + protobuf + filetype
 - `live.py`：`AcLiveRoom` 为直播主入口；处理进房、EnterRoomAck、心跳定时、**每个直播推送的显式 Ack**、`ZtLiveScTicketInvalid` 轮换、`ZtLiveScStatusChanged`；把原始信号解析为 `LiveEvent` 并放入事件队列；关闭/终态发送 `UserExit` + `Unregister`。
 - `im.py`：`AcIM` 为 IM 主入口；实现 6 个方法；`Message.Session`、`Session.Create`、`Message.PullOld`、`Message.Send`、`Message.SessionRemove` 的响应关联；`Push.Message` 进入事件队列；`Push.Sesssion`（服务端三 s 拼写）等未处理推送、未知 contentType 以事件暴露而非吞掉；文本/图片内容编解码；图片上传走注入的 `ImageUploader`；`clientSeqId` 使用唯一单调值；注册后自动 `ClientConfigGet + Message.Session`，会话列表为空时带显式空 SyncCookie 重试一次。
 - `reader.py`：`AcLiveReader` 实例化后持有自己的 `status/notices/temps/gift_data/filters/config`；输出格式化字符串；可独立用于原始事件列表。
-- `exceptions.py`：沿用现有 SDK 异常语义，`WSConnectionError` / `WSClosed` / `WSTimeoutError` 继承 `AcExploded`，`WSProtocolError` / `WSRemoteError` 继承 `TingBuDong`；登录继续用 `NotInCar`；不另造一套用户必须重新学习的异常体系。
+- `exceptions.py`：沿用现有 SDK 异常语义，`WSConnectionError` / `WSClosed` / `WSTimeoutError` 继承 `AcExploded`，`WSProtocolError` / `WSRemoteError` 继承 `WabbyWabbo`；登录继续用 `NotInCar`；不另造一套用户必须重新学习的异常体系。
 - `__init__.py`：导出 `AcLiveRoom`、`AcLiveScreen`、`AcLiveDanmaku`、`AcLiveReader`、`AcIM`、`AcWebSocket`、`ProtosMaker`、`LiveEvent`、`IMEvent`、异常类；不导出 `_ports`/`_adapters`/`WsAuth`/`RoomSnapshot`，不导入 `Acer`/页面类。
 
 ### 4.3 依赖方向
@@ -178,7 +178,7 @@ websocket-client + pycryptodome + protobuf + filetype
 
 - **启动**：`AcLiveUp.watch()` 只构造 `AcLiveRoom`（不连接）；`with live.watch() as room:` 的 `__enter__` 调用 `start()`，等待 EnterRoomAck 后返回；`start(timeout=...)` 握手/进房失败直接抛 `WSConnectionError`/`WSProtocolError`。`AcIM.start()` 等待 Register 完成；注册成功后自动 `ClientConfigGet + Message.Session`，首次会话列表到达后 `ready=True`。`events()` 在未启动时自动 `start()`。
 - **状态属性**：直播 `connected` 表示 Register 完成；`is_open` 表示 EnterRoomAck 已收到且会话未关闭；IM `connected` 表示 Register 完成，`ready` 表示首次会话列表已到达。
-- **正常结束**：`close()` 后 `events()` 迭代器正常结束（StopIteration）；`LIVE_CLOSED`/`LIVE_BANNED`/ticket 耗尽且 refresh 失败等终态先产出 `status` 事件再正常结束。**异常结束**：不可恢复错误产出 `error` 事件后抛 WS 异常（连接类继承 `AcExploded`，协议类继承 `TingBuDong`）；自动重连期间继续产出 `status` 事件，不结束迭代器。
+- **正常结束**：`close()` 后 `events()` 迭代器正常结束（StopIteration）；`LIVE_CLOSED`/`LIVE_BANNED`/ticket 耗尽且 refresh 失败等终态先产出 `status` 事件再正常结束。**异常结束**：不可恢复错误产出 `error` 事件后抛 WS 异常（连接类继承 `AcExploded`，协议类继承 `WabbyWabbo`）；自动重连期间继续产出 `status` 事件，不结束迭代器。
 - **关闭**：`close()` 停止定时器；直播尽力发送 `UserExit` + `Unregister`，IM 尽力发送 `Unregister`；关闭 WebSocket、唤醒所有 pending（抛 `WSClosed`）和阻塞的 `events()`；`join(timeout)` 等待读取/分发线程退出。
 - **线程**：读取线程只做协议处理/入队，不执行用户代码。`events()` 由调用线程消费；若传入 `on_event`，由独立 dispatcher 线程消费并调用；`on_event` 与 `events()` 二选一（同时使用抛 `ValueError`）。回调异常捕获并记录，不杀死 dispatcher。
 - **队列**：默认无界（`max_queue_size=0`）；可配置正数上限，满时丢弃最旧事件、递增 `dropped_events` 并产生（限频）`WSBackpressure` 状态事件，不阻塞读取线程。`log_path` 由会话内部日志队列处理，可与 `events()`/`on_event` 并用。
@@ -233,9 +233,9 @@ with Acer(loading="username") as acer:
 
 - `AcFun.AcIM(*, request_timeout=10.0, auto_reconnect=True, max_queue_size=0, origin=None, ws_links=None)` 返回 `AcIM`；要求 `acer.is_logined`，访客抛 `NotInCar`；方法内部懒加载，参数透传给 `AcIM`。`AcIM` 的公开方法（含旧 `im_*` 别名）未启动时自动 `start()`，等待注册完成；注册后自动发 `ClientConfigGet + Message.Session` 并缓存会话，`ready` 表示首次会话列表已到达；失败抛 WS 异常。
 - 保留旧方法名：`im_get_sessions()`、`im_session_start(uid)`、`im_session_close(uid)`、`im_pull_message(uid, minSeq, maxSeq, count=10)`、`im_send(uid, content)`、`im_send_image(uid, image_data)`；新增无前缀别名 `get_sessions/open_session/close_session/pull_messages/send_text/send_image`。文档与示例优先使用无前缀别名，旧 `im_*` 名称保留兼容。
-- 返回值：`im_get_sessions` / `im_session_start` / `im_pull_message` / `im_send` / `im_send_image` 返回解析后的 dict；`im_session_close` 返回 bool；失败抛 WS 异常（`AcExploded`/`TingBuDong` 子类）。请求/响应映射：`Message.Session -> SessionListResponse`、`Session.Create -> SessionCreateResponse`、`Message.PullOld -> PullOldResponse`、`Message.Send -> Message`、`Message.SessionRemove -> 空响应/ack`、`Push.Message -> Message`（进入事件队列）。阶段 0/3 前用真实登录态确认响应命令/类型；确认前按现有映射实现并保留原始 payload。`im_pull_message` 保留旧默认 `count=10` 以兼容；新增别名/参数可按最新参考使用 20，不改变旧方法默认值。
+- 返回值：`im_get_sessions` / `im_session_start` / `im_pull_message` / `im_send` / `im_send_image` 返回解析后的 dict；`im_session_close` 返回 bool；失败抛 WS 异常（`AcExploded`/`WabbyWabbo` 子类）。请求/响应映射：`Message.Session -> SessionListResponse`、`Session.Create -> SessionCreateResponse`、`Message.PullOld -> PullOldResponse`、`Message.Send -> Message`、`Message.SessionRemove -> 空响应/ack`、`Push.Message -> Message`（进入事件队列）。阶段 0/3 前用真实登录态确认响应命令/类型；确认前按现有映射实现并保留原始 payload。`im_pull_message` 保留旧默认 `count=10` 以兼容；新增别名/参数可按最新参考使用 20，不改变旧方法默认值。
 - `AcIM.events()` 消费 `Push.Message`；`IMEvent` 至少含 `command`、`seq_id`、`payload`、`raw_data`、`received_at`；文本内容（contentType=0，field 1 字符串）和图片内容（contentType=1，Image 结构）按 contentType 解码，无法解码时保留原始 bytes 的 base64/hex 表示；`PlaceHolder` 跳过；未知 contentType 触发 `UnknownContentType`/事件；未处理推送（含服务端拼写 `Push.Sesssion`、`Push.SyncSession`、`Push.DataUpdate`、`Push.Message.PassThrough`、`Push.Channel.*`、`Push.Group.*`）以 `PushUnhandled` 事件暴露；拉取消息归属 `fromUid == self ? toUid : fromUid`。
-- `im_send_image` 使用注入的 `ImageUploader`（默认走 `AcSource.apis['im_image_upload']`、`acer.client.post` + `update_token`、`filetype` 推断 MIME/扩展名、MD5 头）；保留原 300×300 兼容行为，图片尺寸后续可改进；上传失败抛 `WSRemoteError`（继承 `TingBuDong`）。
+- `im_send_image` 使用注入的 `ImageUploader`（默认走 `AcSource.apis['im_image_upload']`、`acer.client.post` + `update_token`、`filetype` 推断 MIME/扩展名、MD5 头）；保留原 300×300 兼容行为，图片尺寸后续可改进；上传失败抛 `WSRemoteError`（继承 `WabbyWabbo`）。
 - `clientSeqId` 使用唯一单调值（时间戳 + 进程内计数），避免同一秒冲突；`Message.Send` 超时不自动重发。
 - `AcIM` 支持 `request_timeout`、`auto_reconnect`、`reconnect_delay`（默认 2s）、`max_reconnect_attempts`（默认 5）参数；`close()` 清理连接和 pending；`ready` 表示首次会话列表已到达；最新参考的 IM 只实现接收/会话/拉取，未实现发送，目标项目的 `im_send`/`im_send_image` 需按旧协议实现并单独验证。
 
@@ -403,7 +403,7 @@ with Acer(loading="username") as acer:
 10. **协议树修正**：改用最新 493 个 proto（15 个更新 + `OriginalImage`），特别修复 `RegisterResponse` 字段 11、`ImcMessageType` 新值、直播 `uint64/uint32`；不再沿用旧 ws 的 492 个 proto。
 11. **Ack 语义再修正**：最新 `PushMessageResponse` 仅将 `PacketHeader.seqId` 设为收到的 seqId，`UpstreamPayload.seqId` 保持当前值且不递增；计划与测试按此调整，不再要求 payload seq 回显。
 12. **范围/验证边界**：最新参考的 IM 只做接收/会话/拉取，未实现发送/图片上传；目标项目的 `im_send`/`im_send_image` 仍需按旧协议实现并单独验证。直播自动重连是本计划新增能力，参考项目未实现。
-13. **代码风格复盘**：主类名改回 `AcLiveRoom`（取消 `LiveSession` 主入口）；异常继承现有 `AcExploded`/`TingBuDong`/`NotInCar`；内部端口/适配器改为 `_ports.py`/`_adapters.py` 且不导出；事件原始字段统一 `raw_data`；公共 API 只保留用户会直接使用的类/事件/异常，符合现有 SDK 的描述式风格。
+13. **代码风格复盘**：主类名改回 `AcLiveRoom`（取消 `LiveSession` 主入口）；异常继承现有 `AcExploded`/`WabbyWabbo`/`NotInCar`；内部端口/适配器改为 `_ports.py`/`_adapters.py` 且不导出；事件原始字段统一 `raw_data`；公共 API 只保留用户会直接使用的类/事件/异常，符合现有 SDK 的描述式风格。
 14. **文档风格复盘**：新增 1.3 代码风格约定与 5.4 公共 API 描述式清单；`docs/api.md` 沿用 `成员 | 类型/签名 | 说明` 表格，`docs/guide.md` 提供可运行示例；IM 文档/示例优先使用无前缀别名，旧 `im_*` 保留兼容。
 15. **完整复盘结论**：协议/架构/依赖/测试/许可结论保持不变；公共 API 与文档风格已按现有 SDK 收敛。实施时先写 docstring 与 API 表格，再实现，避免“内部实现先跑、文档后补”导致风格漂移。
 

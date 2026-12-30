@@ -17,7 +17,7 @@ from .page.moment import MyMoment
 from .page import AcFun
 from .page.utils import B64s
 from .source import AcSource
-from .exceptions import need_login, TingBuDong, AcExploded
+from .exceptions import need_login, WabbyWabbo, AcExploded
 
 exts = {}
 try:
@@ -280,7 +280,7 @@ class Acer:
                     raise AcExploded(f"token API请求失败 HTTP {api_req.status_code}", url=AcSource.apis['token'], status_code=api_req.status_code)
                 api_data = api_req.json()
                 if api_data.get("result") != 0:
-                    raise TingBuDong(f"midground token API result={api_data.get('result')!r}")
+                    raise WabbyWabbo(f"midground token API result={api_data.get('result')!r}")
                 self.tokens = {
                     "ssecurity": api_data.get("ssecurity", ''),
                     "api_st": api_data.get("acfun.midground.api_st", ''),
@@ -291,7 +291,7 @@ class Acer:
                     raise AcExploded(f"personalInfo API请求失败 HTTP {info_req.status_code}", url=AcSource.apis['personalInfo'], status_code=info_req.status_code)
                 info_data = info_req.json()
                 if info_data.get("result") != 0:
-                    raise TingBuDong(f"personalInfo API result={info_data.get('result')!r}")
+                    raise WabbyWabbo(f"personalInfo API result={info_data.get('result')!r}")
                 self.data = info_data.get('info') or {}
                 self.message = MyMessage(self)
                 self.fansclub = MyFansClub(self)
@@ -310,7 +310,7 @@ class Acer:
                     raise AcExploded(f"visitor token API请求失败 HTTP {api_req.status_code}", url=AcSource.apis['token_visitor'], status_code=api_req.status_code)
                 api_data = api_req.json()
                 if api_data.get("result") != 0:
-                    raise TingBuDong(f"visitor token API result={api_data.get('result')!r}")
+                    raise WabbyWabbo(f"visitor token API result={api_data.get('result')!r}")
                 self.tokens = {
                     "userId": api_data.get("userId", ""),
                     "ssecurity": api_data.get("acSecurity", ''),
@@ -318,7 +318,7 @@ class Acer:
                 }
         except json.JSONDecodeError as e:
             logging.error(f"JSON解析错误: {e}")
-            raise TingBuDong("API响应格式错误") from e
+            raise WabbyWabbo("API响应格式错误") from e
 
     def update_token(self, data: dict) -> dict:
         """把当前会话的 st 令牌（api_st/visitor_st）写入请求参数 data 并返回。"""
@@ -327,7 +327,7 @@ class Acer:
         else:
             key, token_key = 'visitor_st', "acfun.api.visitor_st"
         if key not in self.tokens:
-            raise TingBuDong(f"tokens 缺少 {key!r} 字段，无法更新 {token_key!r}")
+            raise WabbyWabbo(f"tokens 缺少 {key!r} 字段，无法更新 {token_key!r}")
         data.update({token_key: self.tokens[key]})
         return data
 
@@ -350,7 +350,7 @@ class Acer:
                 raise ValueError("cookie 内容不是 JSON 对象")
             self.client.cookies.update(cookie_json)
         except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as e:
-            raise TingBuDong(f"Cookie 文件格式错误: {cookie_path} ({e})") from e
+            raise WabbyWabbo(f"Cookie 文件格式错误: {cookie_path} ({e})") from e
         self.is_logined = True
         self._get_personal()
 
@@ -422,7 +422,11 @@ class Acer:
 
     @need_login
     def setup_signature(self, text: str) -> bool:
-        """修改个人签名，成功返回 True。"""
+        """修改个人签名，成功返回 True。
+
+        注意：AcFun 服务端不支持把签名清空为空字符串或纯空白——接口会返回 result=0，但实际不会生效。
+        如需“清空”签名，可传入不可见字符（例如 '\u3000' 全角空格）；这是平台限制，不是本方法的限制。
+        """
         api_req = self._request("POST", AcSource.apis['updateSignature'], data={'signature': text},
                                 headers={'referer': 'https://www.acfun.cn/member/setting?tab=info'})
         return api_req.json().get('result') == 0
@@ -479,7 +483,7 @@ class Acer:
         api_req = self._request("POST", AcSource.apis['history'], data=form_data)
         api_data = api_req.json()
         if api_data.get("result") != 0:
-            raise TingBuDong(f"history API result={api_data.get('result')!r}")
+            raise WabbyWabbo(f"history API result={api_data.get('result')!r}")
         if obj is False:
             return api_data
         objs = list()

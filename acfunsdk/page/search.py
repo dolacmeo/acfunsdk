@@ -2,7 +2,7 @@
 """搜索（AcSearch）对象。"""
 from .utils import json, time, parse, Bs
 from .utils import AcSource
-from ..exceptions import TingBuDong
+from ..exceptions import WabbyWabbo
 from .video import AcVideo
 from .article import AcArticle
 
@@ -65,7 +65,7 @@ class AcSearch:
         }
         api_req = self.acer._request("GET", AcSource.apis['search'], params=param)
         if not api_req.text.endswith("/*<!-- fetch-stream -->*/"):
-            raise TingBuDong("搜索 ajax 响应缺少 fetch-stream 尾标")
+            raise WabbyWabbo("搜索 ajax 响应缺少 fetch-stream 尾标")
         self.reqID += 1
         self.result_raw = json.loads(api_req.text[:-25])
         self.result_obj = Bs(self.result_raw.get('html', ''), 'lxml')

@@ -37,10 +37,10 @@ def test_push_ack_echoes_header_seq_without_incrementing():
     maker.session_key = b'1' * 16
     maker.seq_id = 9
     seq, command, frame = maker.PushAck_Request(77)
-    assert seq == 9 and command == 'Push.ZtLiveInteractive.Message'
+    assert seq == 10 and command == 'Push.ZtLiveInteractive.Message'
     header, payload = decode_frame(frame, auth, maker.session_key, 'upstream')
     assert header.seqId == 77
-    assert payload.seqId == 9
+    assert payload.seqId == 10
     assert maker.seq_id == 9
 
 

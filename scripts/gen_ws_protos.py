@@ -7,10 +7,10 @@
     .proto 收集到同一个临时目录，再一次性交给 grpc_tools.protoc 编译。
 
 流程：
-    1. 递归收集 ``protos/**/*.proto``，并检查 basename 是否唯一；
+    1. 递归收集 ``protos/**/*.proto``，并检查 basename（忽略大小写）是否唯一；
     2. 复制到临时扁平目录，用 ``--python_out`` 一次编译到临时输出目录；
     3. 把生成代码中的 ``import X_pb2 as Y`` 改写为包内相对导入
-       ``from . import X_pb2 as Y``；
+       ``from . import X_pb2 as Y``（只处理 import 语句，不改写字符串字面量）；
     4. 写入 ``acfunsdk/ws/_proto/`` 并生成 ``__init__.py``。
 
 注意：protoc 会把带点号的 proto 文件名（``acfun.live.proto``）当成嵌套路径，
@@ -27,11 +27,13 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import tokenize
 from collections import defaultdict
 from pathlib import Path
 
@@ -59,15 +61,15 @@ NESTED_FROM_IMPORT_RE = re.compile(
     r"([A-Za-z_][A-Za-z0-9_]*_pb2)[ \t]+as[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]*$",
     re.MULTILINE,
 )
-# 改写后用于自检：不允许残留任何扁平的 *_pb2 导入。
+# 改写后用于自检：不允许残留任何指向本地模块的扁平 *_pb2 导入。
 REMAINING_FLAT_IMPORT_RE = re.compile(
-    r"^import[ \t]+[A-Za-z_][A-Za-z0-9_]*_pb2\b",
+    r"^import[ \t]+([A-Za-z_][A-Za-z0-9_]*_pb2)\b",
     re.MULTILINE,
 )
 # 改写后用于自检：不允许残留任何未处理的嵌套本地导入。
 REMAINING_NESTED_IMPORT_RE = re.compile(
-    r"^from[ \t]+[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*[ \t]+import[ \t]+"
-    r"[A-Za-z_][A-Za-z0-9_]*_pb2\b",
+    r"^from[ \t]+([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)[ \t]+import[ \t]+"
+    r"([A-Za-z_][A-Za-z0-9_]*_pb2)\b",
     re.MULTILINE,
 )
 
@@ -81,7 +83,7 @@ INIT_CONTENT = (
 
 
 def collect_protos() -> list[Path]:
-    """递归收集 protos/ 下的全部 .proto，并检查 basename 是否唯一。"""
+    """递归收集 protos/ 下的全部 .proto，并检查 basename（忽略大小写）是否唯一。"""
     if not PROTO_ROOT.is_dir():
         raise SystemExit(f"[错误] 找不到 proto 目录：{PROTO_ROOT}")
 
@@ -93,17 +95,20 @@ def collect_protos() -> list[Path]:
         raise SystemExit(f"[错误] {PROTO_ROOT} 下没有找到任何 .proto 文件")
 
     # 扁平目录中同名文件会互相覆盖，因此必须在复制前明确报错。
+    # 使用 casefold 比较，避免在大小写不敏感的文件系统上出现冲突。
     by_basename: dict[str, list[Path]] = defaultdict(list)
     for proto in protos:
-        by_basename[proto.name].append(proto)
+        by_basename[proto.name.casefold()].append(proto)
     duplicates = {
         name: paths for name, paths in by_basename.items() if len(paths) > 1
     }
     if duplicates:
-        lines = ["[错误] 存在同名 .proto 文件，无法扁平编译："]
+        lines = ["[错误] 存在同名（忽略大小写）的 .proto 文件，无法扁平编译："]
         for name in sorted(duplicates):
-            lines.append(f"  - {name}:")
-            for path in duplicates[name]:
+            paths = duplicates[name]
+            names = ", ".join(sorted({path.name for path in paths}))
+            lines.append(f"  - {names}:")
+            for path in paths:
                 lines.append(f"      {path.relative_to(REPO_ROOT).as_posix()}")
         raise SystemExit("\n".join(lines))
 
@@ -182,8 +187,44 @@ def generated_output_name(generated: Path, generated_dir: Path) -> str:
     return "_".join(relative.parts)
 
 
+def import_statement_lines(source: str) -> set[int]:
+    """用 tokenize 返回所有 import 语句占用的物理行号（跳过字符串与注释）。"""
+    lines: set[int] = set()
+    at_statement_start = True
+    statement_start: int | None = None
+    for token in tokenize.generate_tokens(io.StringIO(source).readline):
+        if token.type in (tokenize.ENCODING, tokenize.NL, tokenize.COMMENT):
+            continue
+        if token.type in (tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT):
+            if statement_start is not None and token.type == tokenize.NEWLINE:
+                lines.update(range(statement_start, token.end[0] + 1))
+                statement_start = None
+            at_statement_start = True
+            continue
+        if token.type == tokenize.ENDMARKER:
+            if statement_start is not None:
+                lines.update(range(statement_start, token.end[0] + 1))
+            break
+        if statement_start is not None:
+            continue
+        if (
+            at_statement_start
+            and token.type == tokenize.NAME
+            and token.string in ("import", "from")
+        ):
+            statement_start = token.start[0]
+        at_statement_start = False
+    return lines
+
+
 def rewrite_imports(source: str, module_renames: dict[str, str]) -> tuple[str, int]:
-    """把生成代码中的本地 *_pb2 导入改写为包内相对导入。"""
+    """把生成代码中的本地 *_pb2 导入改写为包内相对导入。
+
+    只改写 tokenize 识别出的 import 语句所在行，字符串字面量与注释中的同名文本
+    保持原样；自检也只针对本地模块集合，不会误报 google.protobuf 等外部导入。
+    """
+    import_lines = import_statement_lines(source)
+    lines = source.splitlines(keepends=True)
     total = 0
 
     def replace_nested(match: re.Match[str]) -> str:
@@ -193,20 +234,34 @@ def rewrite_imports(source: str, module_renames: dict[str, str]) -> tuple[str, i
             return match.group(0)
         return f"from . import {module_renames[old_module]} as {alias}"
 
-    # 先处理带点号文件名产生的嵌套导入，再处理常见的扁平导入。
-    rewritten, nested_count = NESTED_FROM_IMPORT_RE.subn(replace_nested, source)
-    total += nested_count
+    for index, line in enumerate(lines):
+        if index + 1 not in import_lines:
+            continue
+        # 先处理带点号文件名产生的嵌套导入，再处理常见的扁平导入。
+        rewritten_line, nested_count = NESTED_FROM_IMPORT_RE.subn(replace_nested, line)
+        rewritten_line, alias_count = FLAT_ALIAS_IMPORT_RE.subn(
+            r"from . import \1 as \2", rewritten_line
+        )
+        rewritten_line, plain_count = FLAT_PLAIN_IMPORT_RE.subn(
+            r"from . import \1", rewritten_line
+        )
+        lines[index] = rewritten_line
+        total += nested_count + alias_count + plain_count
 
-    rewritten, alias_count = FLAT_ALIAS_IMPORT_RE.subn(
-        r"from . import \1 as \2", rewritten
+    rewritten = "".join(lines)
+    local_modules = set(module_renames.values())
+    import_text = "".join(
+        lines[index] for index in range(len(lines)) if index + 1 in import_lines
     )
-    rewritten, plain_count = FLAT_PLAIN_IMPORT_RE.subn(
-        r"from . import \1", rewritten
-    )
-    total += alias_count + plain_count
-
-    remaining_flat = REMAINING_FLAT_IMPORT_RE.findall(rewritten)
-    remaining_nested = REMAINING_NESTED_IMPORT_RE.findall(rewritten)
+    remaining_flat = [
+        name for name in REMAINING_FLAT_IMPORT_RE.findall(import_text)
+        if name in local_modules
+    ]
+    remaining_nested = [
+        f"{package}.{module}"
+        for package, module in REMAINING_NESTED_IMPORT_RE.findall(import_text)
+        if f"{package}.{module}" in module_renames
+    ]
     if remaining_flat or remaining_nested:
         raise SystemExit(
             f"[错误] 改写后仍残留未处理的本地导入：{remaining_flat[:5] or remaining_nested[:5]}"

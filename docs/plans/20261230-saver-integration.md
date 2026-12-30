@@ -554,7 +554,7 @@ raise RuntimeError("未配置保存目录：请在 Acer(saver_path=...) 中设�
 - **后端**：`acfunsdk/saver/` 全部模块、数据契约/Schema/fixture、Acer/页面接入、迁移、本地只读服务、webdist、CLI、文档与 CI 已落地；`import acfunsdk` 不加载 saver/ws。
 - **验证**：离线测试 294 项通过（含 18 项契约测试、saver 核心/集成/服务/迁移/直播/CLI/XSS 测试）；ruff、mypy 通过；wheel 构建与干净 venv 导入冒烟通过。
 - **真实访客冒烟**（无登录 Cookie，临时目录已清理）：文章、视频（元数据+弹幕）、动态、成员、直播（元数据）、番剧（元数据）均保存成功并通过 `verify`；真实文章评论 total 与接口 `commentCount` 一致。
-- **前端**：新仓库本地目录 `C:\Projects\acsaver-ui`（git main `df4837b`），Vite+Vue3+TS 完成；`npm test`（自有 contract + vendor 的官方 SDK contract 15 fixtures/11 schemas）、`npm run build`、`npm run manifest:zip` 通过；ego 浏览器对 fixture 完成首页/视频播放/弹幕/评论/场景图/文章/动态/直播/成员/404/schema 错误页冒烟。
+- **前端**：新仓库本地目录 `C:\Projects\acsaver-ui`（git main `4c675f8`），Vite+Vue3+TS 完成；按用户反馈恢复旧 acsaver 的 A 站风格（旧模板 DOM/class、旧 CSS/图片/字体/DPlayer、旧评论树/弹幕列表/视频文章番剧动态布局）；`npm test`（自有 contract + vendor 的官方 SDK contract 15 fixtures/11 schemas）、`npm run build`、`npm run manifest:zip` 通过；ego 浏览器对 fixture 完成首页/视频播放+弹幕/文章/番剧/动态/直播/成员/404 冒烟。
 - **独立复审**：18 项问题已修复（全流程写锁、分P 幂等跳过、评论 total、直播失败 .part 不提升、迁移直播弹幕/`--move`、CLI `--no-video`/退出码、`/assets` 404/Host/If-Range、webdist 校验与旧目录恢复、verify 引用校验、预填视频分P、直播弹幕相对时间、sanitizer 收紧、retries、文档与 partial/empty fixture）。
 - **未完成/限制**：`dolaCmeo/acsaver-ui` 的 GitHub 仓库与 `ui-v1.0.0` Release 尚未创建（按计划不推送）；因此默认 `sync_web` 的 GitHub URL 与 manifest sha pin 未对真实 Release 联调。真实账号登录态保存、真实 ffmpeg 视频下载/直播录制未执行（无账号 Cookie/避免大流量）。
 

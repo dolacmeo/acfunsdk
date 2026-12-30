@@ -25,6 +25,8 @@
 
 ### Changed
 
+- **Breaking**：最低 Python 版本由 3.10 提升到 3.11.5（3.10 已 EOL；修复版 `soupsieve` 4.x 要求 ≥3.11.5），同步更新 `pyproject.toml`、`.python-version`（3.12）、CI 矩阵（3.11–3.14）与 `uv.lock`。
+- 升级锁文件中的依赖以修复 Dependabot 告警：`anyio 4.16.0`、`certifi 2026.11.20`、`lxml 6.2.1`、`soupsieve 4.1.6`（移除 Python 3.10 用的 2.10）、`idna 3.22`、`pytest 9.2.0`。
 - `save_all()` 未配置保存目录时由 `ImportError` 改为抛 `RuntimeError`；部分分 P 失败抛 `SavePartialError` 并保留 `partial` 数据。
 - 移除对旧 `acsaver` Python 包的运行时检测/依赖；`import acfunsdk` 不加载 `acfunsdk.saver`。
 

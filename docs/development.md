@@ -1,6 +1,6 @@
 # acfunsdk 开发与测试指南
 
-> 适用版本：`0.10.0` · 要求 Python >= 3.10（支持至 3.14） · 包管理使用 [uv](https://docs.astral.sh/uv/)。
+> 适用版本：`0.10.0` · 要求 Python >= 3.11.5（支持至 3.14） · 包管理使用 [uv](https://docs.astral.sh/uv/)。
 
 本文介绍项目结构、本地开发环境、测试分类与运行方式、CI、代码约定、发布流程与已知限制。使用说明见 [guide.md](guide.md)，完整 API 见 [api.md](api.md)。
 
@@ -23,7 +23,7 @@ acfunsdk/
 ├── .github/workflows/ci.yml     # GitHub Actions：lint（ruff + mypy）+ 离线测试 + 构建
 ├── .github/workflows/publish.yml # GitHub Actions：PyPI 发布（trusted publishing / API token）
 ├── .gitignore                   # 忽略 *.cookies、.venv、缓存、dist 等
-├── .python-version              # 3.10
+├── .python-version              # 3.12
 ├── CHANGELOG.md                 # Keep a Changelog 格式的变更记录
 ├── LICENSE                      # MIT
 ├── README.md                    # 项目总览与快速上手
@@ -111,7 +111,7 @@ acfunsdk/
 
 ### 2.1 环境准备
 
-- 系统 Python 3.10（`.python-version` 固定为 `3.10`）；没有解释器时先执行 `uv python install 3.10`。
+- 系统 Python 3.12（`.python-version` 固定为 `3.12`，最低支持 3.11.5）；没有解释器时先执行 `uv python install 3.12`。
 - 安装 [uv](https://docs.astral.sh/uv/) 后，在仓库根目录同步环境：
 
 ```shell
@@ -159,7 +159,7 @@ uv run python -m mypy
 
 CI 的 `lint` job 会先安装项目依赖（`python -m pip install -e .`），再使用固定版本的 `ruff==0.17.8` 与 `mypy==2.5.0` 检查；本地可用 `uv` 按上面命令复现。
 
-- `ruff` 配置：`target-version = "py310"`，`select = ["F", "E9", "B"]`，`ignore = ["E501"]`（不限制行宽）；`extend-exclude` 排除生成的 `acfunsdk/ws/_proto` 与 `protos`。
+- `ruff` 配置：`target-version = "py311"`，`select = ["F", "E9", "B"]`，`ignore = ["E501"]`（不限制行宽）；`extend-exclude` 排除生成的 `acfunsdk/ws/_proto` 与 `protos`。
 - `mypy` 配置在 `pyproject.toml` 的 `[tool.mypy]`，检查文件清单见 `files`。`ignore_missing_imports = true` 只用于没有类型信息的第三方库，因此**必须在安装项目依赖的环境中运行 mypy**（否则 `httpx`、`bs4`、`lxml` 等会被当作 `Any`，出现“假绿”）。ruff 与 mypy 均未列入 dev 依赖，CI 与本地按上面的固定版本安装。
 
 ### 2.5 构建
@@ -287,15 +287,15 @@ uv run pytest tests/test_source_urls.py -m integration
 
 | job | 运行环境 | 步骤 |
 | --- | --- | --- |
-| `lint` | `ubuntu-latest`，Python 3.10 | `actions/checkout@v4` → `actions/setup-python@v5`（`python-version: "3.10"`）→ `python -m pip install -e . "ruff==0.17.8" "mypy==2.5.0"` → `ruff check acfunsdk tests examples` → `python -m mypy` |
-| `test` | `ubuntu-latest`，Python 矩阵 `3.10`–`3.14`，环境变量 `ACFUNSDK_SKIP_SOURCE_URLS="1"` | `actions/checkout@v4` → `actions/setup-python@v5`（`python-version: ${{ matrix.python-version }}`）→ `python -m pip install -e . pytest` → `python -m pytest tests -m "not integration" -q` |
-| `build` | `ubuntu-latest`，Python 矩阵 `3.10`–`3.14` | `actions/checkout@v4` → `actions/setup-python@v5`（`python-version: ${{ matrix.python-version }}`）→ `python -m pip install build` → `python -m build` → 在临时 venv 安装 `dist/*.whl` 并 `import acfunsdk, acfunsdk.ws` 冒烟 |
+| `lint` | `ubuntu-latest`，Python 3.12 | `actions/checkout@v4` → `actions/setup-python@v5`（`python-version: "3.12"`）→ `python -m pip install -e . "ruff==0.17.8" "mypy==2.5.0"` → `ruff check acfunsdk tests examples` → `python -m mypy` |
+| `test` | `ubuntu-latest`，Python 矩阵 `3.11`–`3.14`，环境变量 `ACFUNSDK_SKIP_SOURCE_URLS="1"` | `actions/checkout@v4` → `actions/setup-python@v5`（`python-version: ${{ matrix.python-version }}`）→ `python -m pip install -e . pytest` → `python -m pytest tests -m "not integration" -q` |
+| `build` | `ubuntu-latest`，Python 矩阵 `3.11`–`3.14` | `actions/checkout@v4` → `actions/setup-python@v5`（`python-version: ${{ matrix.python-version }}`）→ `python -m pip install build` → `python -m build` → 在临时 venv 安装 `dist/*.whl` 并 `import acfunsdk, acfunsdk.ws` 冒烟 |
 
 要点：
 
 - `test` job 仅运行离线测试（`-m "not integration"`），并显式设置 `ACFUNSDK_SKIP_SOURCE_URLS=1` 作为双保险；不会访问外网，也不会触发登录 Cookie 或账号写操作。
 - `lint` job 先 `pip install -e .` 安装项目依赖，再运行固定版本的 `ruff==0.17.8` 与 `mypy==2.5.0`；这样 mypy 能读到第三方库的真实类型，而不是因 `ignore_missing_imports` 全部退化为 `Any`（假绿）。
-- `test` job 通过 `pip install -e . pytest` 安装可编辑包与 pytest；`build` job 在 3.10–3.14 矩阵上分别构建 sdist/wheel 并冒烟导入 wheel。
+- `test` job 通过 `pip install -e . pytest` 安装可编辑包与 pytest；`build` job 在 3.11–3.14 矩阵上分别构建 sdist/wheel 并冒烟导入 wheel。
 - 若新增运行时依赖，请同步更新 `pyproject.toml` 的 `dependencies` 与 `requirements.txt`；若新增测试文件，确保离线用例不标记 `integration`，以便被 CI 覆盖。
 
 ---
@@ -374,7 +374,7 @@ class Good:
 
 ### 5.5 兼容性与代码风格
 
-- **Python 版本**：最低 3.10、最高支持至 3.14（`pyproject.toml` 的 `requires-python = ">=3.10"`，ruff `target-version = "py310"`，CI 矩阵覆盖 3.10–3.14）；可使用 `X | None`、`list[...]` 等语法。
+- **Python 版本**：最低 3.11.5、最高支持至 3.14（`pyproject.toml` 的 `requires-python = ">=3.11.5"`，ruff `target-version = "py311"`，CI 矩阵覆盖 3.11–3.14）；可使用 `X | None`、`list[...]` 等语法。
 - **公共 API 稳定**：不随意重命名公开方法或调整参数顺序；新增构造参数必须有默认值；`Acer.__init__` 通过 `**kwargs` 兼容旧关键字（`loading`、`username`、`password`、`header`、`acsaver_path`、`saver_path`、`saver_config`）。
 - **保留历史命名**：为兼容已有用户，以下拼写/命名保持不变：`AcBangumiList.tans_filters()`、`ReplyMsg.replay()`、`MyContribute` 的 `sortby='viwed'`、`AcFun.AcWen(realm_ids=..., sort_type=...)` 与 `AcWen(acer, realmIds=..., sortType=...)` 的参数命名差异等。
 - **`obj` 约定**：列表/详情方法用 `obj: bool` 控制返回原始数据还是页面对象，默认值沿用现有实现（例如 `AcAlbum.list(obj=False)`、`AcChannel.videos(obj=True)`、`AcSearch.page()` 始终返回对象列表）。

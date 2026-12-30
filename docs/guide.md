@@ -1,6 +1,6 @@
 # acfunsdk 使用指南
 
-> 适用版本：`0.10.0` · 要求 Python >= 3.10（支持至 3.14） · **非官方库**，接口与页面结构可能随 AcFun 改版而变化。
+> 适用版本：`0.10.0` · 要求 Python >= 3.11.5（支持至 3.14） · **非官方库**，接口与页面结构可能随 AcFun 改版而变化。
 
 本指南面向第一次使用 acfunsdk 的开发者，按「安装 → 快速开始 → 初始化与登录 → URL 路由 → 内容对象 → 异步 → 异常 → 常见问题」的顺序介绍常用功能。更完整的签名与返回值说明见 [api.md](api.md)，开发与测试说明见 [development.md](development.md)。
 
@@ -34,7 +34,7 @@ uv sync --all-groups
 uv run python examples/acer_demo.py
 ```
 
-根目录 `.python-version` 固定为 `3.10` 作为最低支持版本的开发基准，`uv` 会按此创建 `.venv`（可先执行 `uv python install 3.10`）；CI 矩阵覆盖 Python 3.10–3.14。
+根目录 `.python-version` 固定为 `3.12` 作为开发基准（最低支持 3.11.5），`uv` 会按此创建 `.venv`（可先执行 `uv python install 3.12`）；CI 矩阵覆盖 Python 3.11–3.14。
 
 ### 依赖
 

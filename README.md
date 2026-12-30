@@ -70,13 +70,13 @@ acfunsdk 是 **非官方的 [AcFun弹幕视频网][acfun.cn]** Python 库，用�
 
 ## 简介
 
-- **Python >= 3.10**（支持至 3.14，CI 覆盖 3.10–3.14），本体请自行[下载安装][python]。
+- **Python >= 3.11.5**（支持至 3.14，CI 覆盖 3.11–3.14），本体请自行[下载安装][python]。
 - **同步为主、异步兼容**：`Acer` 与页面对象为同步实现；`Acer.get_async()` 使用 `asyncio.to_thread()`；另提供基于 `httpx.AsyncClient` 的 `AsyncAcer`。
 - **按 URL 自动识别内容**：`acer.get(url)` 支持视频、文章、合辑、番剧、UP 主、动态、直播、分享链接、涂鸦单页，以及首页、频道、排行、番剧列表等页面。
 - **内容对象与工厂**：`acer.acfun.AcVideo(...)`、`AcSearch(...)`、`AcComment(...)`、`AcDanmaku(...)`、`AcLiveUp(...)`、`AcIndex()` 等可直接构造。
 - **账号能力**：登录/Cookie 管理、每日签到、评论、弹幕、点赞、投蕉、收藏、关注、消息、投稿中心、弹幕管理、香蕉商城等（部分写操作需登录）。
 - **内容保存（内置 saver）**：设置 `Acer(saver_path=...)` 后，视频/番剧/文章/动态/直播/成员页面对象可调用 `save_all()` 保存为版本化 JSON + 媒体；配套本地只读浏览服务与 `python -m acfunsdk.saver` CLI。
-- **离线测试与 CI**：核心解析与路由有基于 `httpx.MockTransport` 的离线测试，GitHub Actions 运行 ruff、mypy、Python 3.10–3.14 离线测试与构建检查。
+- **离线测试与 CI**：核心解析与路由有基于 `httpx.MockTransport` 的离线测试，GitHub Actions 运行 ruff、mypy、Python 3.11–3.14 离线测试与构建检查。
 
 ## 安装
 
@@ -94,7 +94,7 @@ uv run pytest
 uv build
 ```
 
-根目录 **`.python-version`** 固定为 **3.10** 作为最低支持版本的开发基准，`uv` 会按此创建/同步 `.venv`（可用 `uv python install 3.10` 安装解释器）；CI 矩阵覆盖 Python 3.10–3.14。
+根目录 **`.python-version`** 固定为 **3.12** 作为开发基准（最低支持 **3.11.5**，因修复版 `soupsieve` 要求 ≥3.11.5；Python 3.10 已 EOL），`uv` 会按此创建/同步 `.venv`（可用 `uv python install 3.12` 安装解释器）；CI 矩阵覆盖 Python 3.11–3.14。
 
 ## 快速开始
 
@@ -663,7 +663,7 @@ uv build
 uvx --quiet ruff@latest check acfunsdk tests examples --select F,E9,B --no-cache
 ```
 
-- **CI**：`.github/workflows/ci.yml` 在 push / pull_request 时运行 `ruff check acfunsdk tests examples` 与 `mypy`，并在 Python 3.10–3.14 下以 `ACFUNSDK_SKIP_SOURCE_URLS=1` 运行离线测试 `pytest tests -m "not integration"`，同时构建 sdist/wheel 并做安装导入检查。
+- **CI**：`.github/workflows/ci.yml` 在 push / pull_request 时运行 `ruff check acfunsdk tests examples` 与 `mypy`，并在 Python 3.11–3.14 下以 `ACFUNSDK_SKIP_SOURCE_URLS=1` 运行离线测试 `pytest tests -m "not integration"`，同时构建 sdist/wheel 并做安装导入检查。
 - **变更记录**：见 [CHANGELOG.md](CHANGELOG.md)（遵循 Keep a Changelog 与语义化版本）。
 - **详细文档**：[docs/guide.md](docs/guide.md)（使用指南）、[docs/api.md](docs/api.md)（API 参考）、[docs/development.md](docs/development.md)（开发说明）。
 

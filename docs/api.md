@@ -1165,7 +1165,7 @@ BananaMall(acer)
 
 ## App 接口：AcApp（`acer.app`）
 
-`acfunsdk.app.AcApp`，通过 `acer.app` 访问；首期只封装**匿名只读 P0/P1** 接口，方法返回 App 接口原始 JSON（`dict`/`list`）。请求自动附带 `https://api-new.app.acfun.cn` 公共 query 与 App headers；HTTP 非 200 抛 `AcExploded`，`result != 0` 抛 `WabbyWabbo`。登录态、写操作、推送、钱包/充值等见 `docs/plans/20261230-app-feature-catalog.md`。
+`acfunsdk.app.AcApp`，通过 `acer.app` 访问；覆盖**匿名只读 P0/P1 + 登录态只读查询（P2，含钱包查询）**，方法返回 App 接口原始 JSON（`dict`/`list`）。请求自动附带 `https://api-new.app.acfun.cn` 公共 query 与 App headers；HTTP 非 200 抛 `AcExploded`，`result != 0` 抛 `WabbyWabbo`。写操作、系统推送、充值/支付等见 `docs/plans/20261230-app-feature-catalog.md`。钱包与 `comment/list` 等需要 `sign` 的接口当前可能返回 `result=105001`。
 
 ```python
 from acfunsdk import Acer
@@ -1174,7 +1174,7 @@ with Acer() as acer:
     print(acer.app.nav_bar())
     print(acer.app.selection_feed(count=10))
     print(acer.app.douga_info(4741185))
-    print(acer.app.new_danmaku_list(4741185))
+    print(acer.app.new_danmaku_list(6430725))  # videoId, resourceType=9
     print(acer.app.search_video('猫'))
 ```
 
@@ -1215,12 +1215,15 @@ with Acer() as acer:
 | 任务/标签 | `task_panel`、`task_completion`、`tag_stow_list(pcursor='', count=20)` |
 | 钱包查询 | `wallet_balance`、`wallet_coupons`、`wallet_coupon_records(status=0, pcursor='')`、`wallet_pay_records(type=0, pcursor='')`、`wallet_deposit_products`、`wallet_deposit_gifts`、`wallet_reward_card_info(resource_id, resource_type=2, position='')` |
 | 关注/追番 feed | `favorite_bangumi_feed(...)`、`follow_feed(...)`、`follow_douga_feed(...)` |
+| 关注/粉丝团 | `relation_groups`、`relation_follows(to_user_id='', pcursor='', count=20, action=0, page=None, group_id=None)`、`relation_is_following(to_user_ids)`、`relation_followings_with_groups`、`relation_specify_group(to_user_id)`、`fansclub_medal_list(uper_id)`、`fansclub_medal_detail(uper_id)`、`fansclub_medal_extra_info(uper_id)`、`fansclub_user_info(user_id)`、`fansclub_live_medal_info(uper_id)` |
+| 收藏/专辑/稿件 | `favorite_folders(resource_id=None)`、`favorite_folder_info(folder_id)`、`favorite_douga_list(cursor='', count=20)`、`favorite_article_list(cursor='', count=20)`、`favorite_album_list(cursor='', count=20)`、`favorite_bangumi_list(cursor='', count=20)`、`favorite_is_favorite(resource_ids, resource_type=2)`、`arubamu_get_by_id(arubamu_id)`、`arubamu_content_list(arubamu_id, page=1, size=20)`、`arubamu_my_list(page=1, size=20)`、`manage_video_list(douga_id='')`、`manage_douga_list` |
 
 其他：
 
 - `raw(method, path, params=None, data=None, check=True)`：直接调用尚未封装的 App 接口，`path` 必须以 `/` 开头。
 - `AsyncAcer.app`：返回同步 facade 的 `AcApp`（方法为同步调用）。
-- 评论列表 `comment/list` 暂未封装：匿名请求返回 `result=105001`，待解决签名/登录态后再补；Web 端评论仍用 `AcComment`。
+- 评论列表 `comment/list` 暂未封装：匿名与当前登录态请求均返回 `result=105001`，待解决 App `sign` 后再补；Web 端评论仍用 `AcComment`。
+- 钱包查询接口已封装，但当前未带 App `sign` 时同样返回 `result=105001`，待后续补充签名能力。
 
 ---
 

@@ -641,6 +641,130 @@ class AcApp:
             'pcursor': pcursor, 'count': count, 'mkey': mkey,
         })
 
+    @need_login
+    def relation_groups(self) -> dict:
+        """关注分组：GET /rest/app/relation/getGroups（需登录）。"""
+        return self._request('GET', '/rest/app/relation/getGroups')
+
+    @need_login
+    def relation_follows(self, to_user_id: str | int = '', pcursor: str = '', count: int = 20,
+                         action: int = 0, page: int | None = None,
+                         group_id: str | None = None) -> dict:
+        """关注/粉丝列表：GET /rest/app/relation/getFollows（需登录）。"""
+        return self._request('GET', '/rest/app/relation/getFollows', params={
+            'toUserId': str(to_user_id), 'pcursor': pcursor, 'count': count,
+            'action': action, 'page': page, 'groupId': group_id,
+        })
+
+    @need_login
+    def relation_is_following(self, to_user_ids: str | Iterable[int | str]) -> dict:
+        """是否已关注：GET /rest/app/relation/isFollowing（需登录）。"""
+        ids = ','.join(str(x) for x in to_user_ids) if isinstance(to_user_ids, (list, tuple, set)) else str(to_user_ids)
+        return self._request('GET', '/rest/app/relation/isFollowing', params={'toUserIds': ids})
+
+    @need_login
+    def relation_followings_with_groups(self) -> dict:
+        """全部关注及分组信息：GET /rest/app/relation/getAllFollowingsWithGroupsInfo（需登录）。"""
+        return self._request('GET', '/rest/app/relation/getAllFollowingsWithGroupsInfo')
+
+    @need_login
+    def relation_specify_group(self, to_user_id: str | int) -> dict:
+        """指定用户的分组：GET /rest/app/relation/getSpecifyUserGroupId（需登录）。"""
+        return self._request('GET', '/rest/app/relation/getSpecifyUserGroupId', params={'toUserId': str(to_user_id)})
+
+    @need_login
+    def fansclub_medal_list(self, uper_id: str | int) -> dict:
+        """守护团勋章列表：POST /rest/app/fansClub/fans/medal/list（需登录）。"""
+        return self._request('POST', '/rest/app/fansClub/fans/medal/list', data={'uperId': str(uper_id)})
+
+    @need_login
+    def fansclub_medal_detail(self, uper_id: str | int) -> dict:
+        """守护团勋章详情：POST /rest/app/fansClub/fans/medal/detail（需登录）。"""
+        return self._request('POST', '/rest/app/fansClub/fans/medal/detail', data={'uperId': str(uper_id)})
+
+    @need_login
+    def fansclub_medal_extra_info(self, uper_id: str | int) -> dict:
+        """守护团勋章附加信息：POST /rest/app/fansClub/fans/medal/extraInfo（需登录）。"""
+        return self._request('POST', '/rest/app/fansClub/fans/medal/extraInfo', data={'uperId': str(uper_id)})
+
+    @need_login
+    def fansclub_user_info(self, user_id: str | int) -> dict:
+        """守护团用户信息：POST /rest/app/fansClub/user/info（需登录）。"""
+        return self._request('POST', '/rest/app/fansClub/user/info', data={'userId': str(user_id)})
+
+    @need_login
+    def fansclub_live_medal_info(self, uper_id: str | int) -> dict:
+        """直播间勋章信息：POST /rest/app/fansClub/live/medalInfo（需登录）。"""
+        return self._request('POST', '/rest/app/fansClub/live/medalInfo', data={'uperId': str(uper_id)})
+
+    @need_login
+    def favorite_folders(self, resource_id: str | int | None = None) -> dict:
+        """收藏夹列表：POST /rest/app/favorite/folder/list（需登录）。"""
+        return self._request('POST', '/rest/app/favorite/folder/list', data={
+            'resourceId': None if resource_id is None else str(resource_id),
+        })
+
+    @need_login
+    def favorite_folder_info(self, folder_id: str | int) -> dict:
+        """收藏夹信息：POST /rest/app/favorite/folder/info（需登录）。"""
+        return self._request('POST', '/rest/app/favorite/folder/info', data={'folderId': str(folder_id)})
+
+    @need_login
+    def favorite_douga_list(self, cursor: str = '', count: int = 20) -> dict:
+        """收藏的视频：POST /rest/app/favorite/dougaList（需登录）。"""
+        return self._request('POST', '/rest/app/favorite/dougaList', data={'cursor': cursor, 'count': count})
+
+    @need_login
+    def favorite_article_list(self, cursor: str = '', count: int = 20) -> dict:
+        """收藏的文章：POST /rest/app/favorite/articleList（需登录）。"""
+        return self._request('POST', '/rest/app/favorite/articleList', data={'cursor': cursor, 'count': count})
+
+    @need_login
+    def favorite_album_list(self, cursor: str = '', count: int = 20) -> dict:
+        """收藏的合辑：POST /rest/app/favorite/albumList（需登录）。"""
+        return self._request('POST', '/rest/app/favorite/albumList', data={'cursor': cursor, 'count': count})
+
+    @need_login
+    def favorite_bangumi_list(self, cursor: str = '', count: int = 20) -> dict:
+        """收藏/追番的番剧：POST /rest/app/favorite/bangumiList（需登录）。"""
+        return self._request('POST', '/rest/app/favorite/bangumiList', data={'cursor': cursor, 'count': count})
+
+    @need_login
+    def favorite_is_favorite(self, resource_ids: str | Iterable[str | int],
+                             resource_type: int = 2) -> dict:
+        """是否已收藏：POST /rest/app/favorite/isFavorite（需登录）。"""
+        ids = ','.join(str(x) for x in resource_ids) if isinstance(resource_ids, (list, tuple, set)) else str(resource_ids)
+        return self._request('POST', '/rest/app/favorite/isFavorite', data={
+            'resourceIds': ids, 'resourceType': resource_type,
+        })
+
+    @need_login
+    def arubamu_get_by_id(self, arubamu_id: int) -> dict:
+        """合辑详情：GET /rest/app/arubamu/getById（需登录）。"""
+        return self._request('GET', '/rest/app/arubamu/getById', params={'arubamuId': arubamu_id})
+
+    @need_login
+    def arubamu_content_list(self, arubamu_id: int, page: int = 1, size: int = 20) -> dict:
+        """合辑内容列表：GET /rest/app/arubamu/content/list（需登录）。"""
+        return self._request('GET', '/rest/app/arubamu/content/list', params={
+            'page': page, 'size': size, 'arubamuId': arubamu_id,
+        })
+
+    @need_login
+    def arubamu_my_list(self, page: int = 1, size: int = 20) -> dict:
+        """我的合辑：GET /rest/app/arubamu/my/list（需登录）。"""
+        return self._request('GET', '/rest/app/arubamu/my/list', params={'page': page, 'size': size})
+
+    @need_login
+    def manage_video_list(self, douga_id: str | int = '') -> dict:
+        """稿件管理视频列表：POST /rest/app/manage/getVideoList（需登录）。"""
+        return self._request('POST', '/rest/app/manage/getVideoList', data={'dougaId': str(douga_id)})
+
+    @need_login
+    def manage_douga_list(self) -> dict:
+        """稿件管理稿件列表：POST /rest/app/manage/getDougaList（需登录）。"""
+        return self._request('POST', '/rest/app/manage/getDougaList')
+
     def raw(self, method: str, path: str, *, params: dict[str, Any] | None = None,
             data: dict[str, Any] | None = None, check: bool = True) -> Any:
         """直接调用尚未封装的 App 接口（path 以 / 开头）。"""

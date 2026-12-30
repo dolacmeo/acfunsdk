@@ -37,7 +37,7 @@ acfunsdk/
 │   ├── exceptions.py            # 异常类与 need_login / not_404 装饰器
 │   ├── constants.py             # resource_type_map / routes_type_map 等映射
 │   ├── source.py                # AcSource：域名、路由、接口、频道数据等静态配置
-│   ├── app/                     # AcFun App 接口（client.py 首期匿名只读 P0/P1，随 wheel 发布）
+│   ├── app/                     # AcFun App 接口（client.py：匿名只读 P0/P1 + 登录态只读查询，随 wheel 发布）
 │   ├── ws/                      # WebSocket 子包（直播事件流、私信、Reader、协议编解码）
 │   │   ├── __init__.py          # 导出 AcLiveRoom/AcIM/LiveEvent/IMEvent 等
 │   │   ├── live.py              # AcLiveRoom/AcLiveScreen/AcLiveDanmaku
@@ -88,7 +88,7 @@ acfunsdk/
     ├── test_extra_offline.py    # page/extra.py 离线测试
     ├── test_live_offline.py     # page/live.py 离线测试
     ├── test_review_fixes.py     # 审查回归测试（历史问题修复）
-    ├── test_app_offline.py      # acfunsdk/app 匿名只读 App 接口离线测试
+    ├── test_app_offline.py      # acfunsdk/app 匿名与登录态只读接口离线测试
     ├── test_app_login_offline.py # Web/App 统一登录与 v2 Cookie 离线测试
     ├── test_index_dom.py        # 首页 pagelet 单元测试 + 可选集成测试
     ├── test_acer_visitor.py     # 访客集成测试（需外网）
@@ -488,4 +488,4 @@ Trusted publishing exchange failure: invalid-publisher: valid token, but no corr
 - **已知小缺陷**：`AcHelp`/`AcReport`/`AcAcademy` 的静态方法直接调用 `httpx.post`，不继承 `Acer` 的代理与重试配置（`AcReport.submit`/`feedback`、`AcAcademy.acer_teacher` 的调用不受 `Acer(trust_env=False)` 影响）。
 - 已修复：`AcFun.resource(6, rid)` 现在抛明确的 `ValueError`（提示改用 `AcComment(rtype, rid)`）；`AcUp.report()` 与 `Comment.report()` 的 `AcReport.submit(rtype, rid, uid)` 参数顺序已修正；`VideoItem.m3u8_url()` 的返回类型注解已改为 `tuple | dict | None`。
 - **非官方库**：接口与页面结构可能随时变更；请控制请求频率、遵守 AcFun 用户协议与法律法规，并自行承担使用风险。
-- **打包范围**：`acfunsdk/app` 为 AcFun App 接口（首期匿名只读 P0/P1），随 wheel 与 sdist 发布；`acfunsdk/src` 排除在构建产物之外。wheel 不含 `protos/`（`packages = ["acfunsdk"]`），但 sdist 包含 `protos/` 下全部 493 个 `.proto` 源文件。
+- **打包范围**：`acfunsdk/app` 为 AcFun App 接口（匿名只读 P0/P1 + 登录态只读查询），随 wheel 与 sdist 发布；`acfunsdk/src` 排除在构建产物之外。wheel 不含 `protos/`（`packages = ["acfunsdk"]`），但 sdist 包含 `protos/` 下全部 493 个 `.proto` 源文件。

@@ -170,7 +170,10 @@ class MyFavourite:
     def video_groups(self):
         """获取视频收藏夹分组列表并记录默认收藏夹 ID。"""
         api_req = self.acer._request("GET", AcSource.apis['favorite_list'])
-        api_data = api_req.json()
+        try:
+            api_data = api_req.json()
+        except ValueError:
+            return None
         if api_data.get('result') == 0:
             self.folders = api_data.get('dataList') or []
             if self.folders:

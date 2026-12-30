@@ -180,6 +180,83 @@ def test_app_module_export():
     assert app_module.AcApp is AcApp
     assert app_module.APP_VERSION == '7.11.0.1334'
 
+def test_async_app_uses_sync_transport_and_refreshes_state():
+    import asyncio
+    from acfunsdk import AsyncAcer
+
+    def handler(request):
+        if request.url.path == '/app/':
+            return httpx.Response(200, text='<html>', headers={'set-cookie': '_did=test-did; Path=/'})
+        if request.url.path == '/rest/app/visitor/login':
+            return httpx.Response(200, json={'result': 0, 'userId': '9', 'acSecurity': 's', 'acfun.api.visitor_st': 'v'})
+        if request.url.path == '/rest/app/configuration/navigationBar':
+            return httpx.Response(200, json={'result': 0, 'tabs': []})
+        raise AssertionError(request.url)
+
+    async def run():
+        acer = AsyncAcer(transport=httpx.MockTransport(handler), trust_env=False)
+        try:
+            await acer._ensure_init()
+            app = acer.app
+            assert app.acer.did == 'test-did'
+            assert app.acer.tokens['userId'] == '9'
+            assert isinstance(app.acer.client._transport, httpx.MockTransport)
+            assert app.nav_bar()['result'] == 0
+        finally:
+            await acer.close()
+
+    asyncio.run(run())
+
+def test_app_remaining_account_queries():
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json={'result': 0})
+
+    acer, _ = make_acer(handler)
+    acer.is_logined = True
+    acer.data = {'userId': 42, 'userName': 'u'}
+    acer.tokens = {'access_token': 'tok'}
+    try:
+        acer.app.relation_groups()
+        acer.app.relation_follows(to_user_id=7, action=1)
+        acer.app.relation_is_following([7, 8])
+        acer.app.relation_followings_with_groups()
+        acer.app.relation_specify_group(7)
+        acer.app.fansclub_medal_list(7)
+        acer.app.fansclub_medal_detail(7)
+        acer.app.fansclub_medal_extra_info(7)
+        acer.app.fansclub_user_info(7)
+        acer.app.fansclub_live_medal_info(7)
+        acer.app.favorite_folders()
+        acer.app.favorite_folder_info('f1')
+        acer.app.favorite_douga_list(cursor='c', count=5)
+        acer.app.favorite_article_list(cursor='c', count=5)
+        acer.app.favorite_album_list(cursor='c', count=5)
+        acer.app.favorite_bangumi_list(cursor='c', count=5)
+        acer.app.favorite_is_favorite('1,2', 2)
+        acer.app.arubamu_get_by_id(6001205)
+        acer.app.arubamu_content_list(6001205, page=2, size=5)
+        acer.app.arubamu_my_list(page=1, size=5)
+        acer.app.manage_video_list('4741185')
+        acer.app.manage_douga_list()
+    finally:
+        acer.close()
+
+    by_path = {req.url.path: req for req in calls}
+    assert by_path['/rest/app/relation/getFollows'].url.params['toUserId'] == '7'
+    assert by_path['/rest/app/relation/isFollowing'].url.params['toUserIds'] == '7,8'
+    assert by_path['/rest/app/fansClub/fans/medal/list'].method == 'POST'
+    assert form_body(by_path['/rest/app/fansClub/fans/medal/list'])['uperId'] == '7'
+    assert by_path['/rest/app/favorite/folder/list'].method == 'POST'
+    assert form_body(by_path['/rest/app/favorite/folder/list']) == {}
+    assert form_body(by_path['/rest/app/favorite/dougaList'])['count'] == '5'
+    assert form_body(by_path['/rest/app/favorite/isFavorite'])['resourceIds'] == '1,2'
+    assert by_path['/rest/app/arubamu/getById'].url.params['arubamuId'] == '6001205'
+    assert by_path['/rest/app/arubamu/content/list'].url.params['page'] == '2'
+    assert by_path['/rest/app/manage/getDougaList'].method == 'POST'
+
 def test_app_danmaku_adapter_paginates():
     from acfunsdk.page.danmaku import AcDanmaku, Danmaku
 

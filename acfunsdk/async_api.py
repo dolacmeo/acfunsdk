@@ -56,6 +56,7 @@ class AsyncAcer:
         self.tokens = {}
         self.is_logined = False
         self._inited = False
+        self._transport = transport
         self._sync = sync_acer
 
     async def _ensure_init(self):
@@ -89,15 +90,23 @@ class AsyncAcer:
 
     def _build_sync_acer(self) -> Acer:
         if self._sync is None:
+            sync_transport = self._transport if callable(getattr(self._transport, 'handle_request', None)) else None
             client = httpx.Client(
                 headers=self.client.headers,
                 timeout=self.config.get("timeout", 10),
                 follow_redirects=self.config.get("follow_redirects", True),
                 proxy=self.config.get("proxy"),
                 trust_env=self.config.get("trust_env", True),
+                transport=sync_transport,
             )
             client.cookies.update(self.client.cookies)
             self._sync = Acer._from_parts(client, did=self.did, tokens=self.tokens, config=self.config)
+        else:
+            if self.did is not None:
+                self._sync.did = self.did
+            if self.tokens:
+                self._sync.tokens = dict(self.tokens)
+            self._sync.client.cookies.update(self.client.cookies)
         return self._sync
 
     async def _sync_acer(self):

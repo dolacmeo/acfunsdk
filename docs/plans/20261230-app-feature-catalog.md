@@ -183,7 +183,7 @@
 | --- | --- |
 | 复用现有类 | 复用 `AcVideo`/`AcComment`/`AcDanmaku`/`AcSearch` 等内容类，但**先检查字段/方法契约**再接入；不兼容处加适配层，不复制整套类 |
 | 登录入口 | 不新增第二套登录入口；在现有 `Acer.login()` 上增加 mode 参数，默认 `web`；凭证差异见 6.2 |
-| 首期范围 | 匿名只读 P0/P1；登录态与写操作后置 |
+| 首期范围 | 匿名只读 P0/P1 + 登录态只读查询（含钱包查询）；写操作后置 |
 | 直播 | 先做观看端；主播相关（开播/推流/管理/付费/红包）后续再决定，不永久剥离 |
 | 消息/推送 | 消息中心读取保留；推送单列分析（6.3），不再直接判定剥离 |
 | 钱包 | 所有查询都纳入（余额、优惠券、券记录、支付记录、押金商品/礼包、打赏卡片信息、直播钱包余额）；充值/支付单列分析（6.4） |
@@ -198,14 +198,14 @@
 | 登录响应 | 以 Set-Cookie 为主，`result==0` 判成功 | JSON `LoginInfo`：`token`（access_token）、`acPasstoken`（兼容 `acPassToken`）、`acSecurity`、`userid`、`username`、`avatar` 等 |
 | 中台令牌接口 | `POST /rest/web/token/get`，`sid=acfun.midground.api`；返回 `ssecurity`、`acfun.midground.api_st`、`acfun.midground.api.at` | `POST /rest/app/token/get`，`sid=acfun.midground.api`；返回 `acfun.midground.api_st`、`ssecurity`、`userId` |
 | 后续请求鉴权 | Cookie：`auth_key`、`acPasstoken`、`acfun.midground.api_st` 等 | 请求头 `uid`、`access_token`；Cookie：`did`、`safety_id`、`auth_key`、`userId`、`acPasstoken`、`acfun.midground.api_st`、`old_token` |
-| Token 对应关系 | `acfun.midground.api.at` 很可能是 App 的 `access_token`（`at`=access token），需真实账号复核 | `LoginInfo.token` 即 `access_token`，同时写入 Cookie `old_token`；`acPasstoken` 单独保存；`acSecurity` 与 token API 的 `ssecurity` 不是同一字段，需分别保存 |
+| Token 对应关系 | `acfun.midground.api.at` 可作为 App 的 `access_token`（已用真实账号复核） | `LoginInfo.token` 即 `access_token`，同时写入 Cookie `old_token`；`acPasstoken` 单独保存；`acSecurity` 与 token API 的 `ssecurity` 不是同一字段，需分别保存 |
 
 **统一入口建议**：`Acer.login(username, password, key=None, captcha=None, *, mode: Literal['web', 'app'] = 'web')`。两种模式共享同一套 `is_logined`/`data`/`tokens` 状态与 Cookie 文件，`mode` 只决定登录/令牌接口和响应解析；后续 App 接口请求层统一从 `tokens` 取 `access_token`，没有时从 Cookie `old_token`/`token` 回退。
 
 **关键判断**：
 
 - App 登录接口本身**未观察到强制 `sign`**：用无效测试账号探测，非手机号/邮箱返回 `result=100001017`，未注册邮箱返回 `result=100001004`，均不是签名错误；这说明 `mode='app'` 在账号密码登录层面具备可行性（仅代表本次探测）。
-- App 登录响应 `LoginInfo` 与 Web Cookie 的字段可以互相映射，因此两种模式可以统一到一个 `Acer` 会话；但“Web 登录得到的 `api_at` 是否可直接作为 App 的 `access_token`”尚未用真实账号验证，需作为实现后的首个验证项。
+- App 登录响应 `LoginInfo` 与 Web Cookie 的字段可以互相映射，因此两种模式可以统一到一个 `Acer` 会话；已用真实账号验证 Web 登录得到的 `api_at` 可直接作为 App 的 `access_token`。
 - Cookie 文件保持旧格式兼容：优先用 Cookie 恢复；若 App 模式需要额外保存 `token`/`acPasstoken`/`acSecurity`，需在 `loading()` 中兼容旧文件，不破坏已有 `<username>.cookies`。
 - `LoginService` 的短信、一键、第三方登录、手机号绑定、密码重置、扫码登录不进入首期统一登录；首期只做账号密码登录。
 
@@ -229,21 +229,22 @@
 
 ### 6.6 仍需确认（不阻塞首期）
 
-1. 统一登录 mode 参数与 v2 Cookie 结构已实现并通过离线测试；仍需用真实账号验证“Web 的 `api_at` 是否等同 App 的 `access_token`”以及 App 登录后 Web 账号模块的兼容性。
+1. 统一登录 mode 参数与 v2 Cookie 结构已实现并通过真实账号验证：Web/App 两种登录均成功，Web 的 `api_at` 可直接作为 App 的 `access_token`；App 登录需携带 App 公共 headers/query（否则服务端返回 302210085）。Web 的 `app` 页与 `personalInfo` 当前返回 403，已增加 App `personalInfo` 回退。
 2. 系统通知栏推送是否需要投入 Android 配套方案；纯 Python 首期只做消息中心 + IM 实时。
 3. 充值/支付是否接受“仅查询/仅生成订单”，还是需要专门评估 Android 收银台方案。
 
 ### 6.7 首期落地记录（2026-12-30）
 
-- 新增 `acfunsdk/app/client.py` 的 `AcApp`，通过 `acer.app` 访问；已实现匿名只读 P0/P1 接口（导航、精选/发现、频道/标签、视频详情与播放信息、弹幕列表/轮询、搜索各类型、排行、番剧、文章、用户、直播基础信息等）。
+- 新增 `acfunsdk/app/client.py` 的 `AcApp`，通过 `acer.app` 访问；已实现匿名只读 P0/P1 接口（导航、精选/发现、频道/标签、视频详情与播放信息、弹幕列表/轮询、搜索各类型、排行、番剧、文章、用户、直播基础信息等）及登录态只读查询。
 - `acfunsdk/app` 已从 `pyproject.toml` 的构建排除项移除；`uv build` 生成的 wheel 已包含 `acfunsdk/app/*.py`。
-- 新增 `tests/test_app_offline.py`（10 项）与 `tests/test_app_login_offline.py`（5 项）；全量离线测试 242 项通过，ruff/mypy 通过。
+- 新增 `tests/test_app_offline.py`（12 项）与 `tests/test_app_login_offline.py`（8 项）；全量离线测试 247 项通过，ruff/mypy 通过。
+- 真实账号验证：Web/App 登录、v2 Cookie 恢复、`personal_info`、`message_load/clear`、`history_list`、`later_list`、`task_panel/task_completion`、`tag_stow_list`、`favorite_bangumi_feed`、`follow_feed`、`follow_douga_feed` 均返回 `result=0`；`wallet_*` 与 `comment/list` 即使已登录仍返回 `105001`（需要 App `sign`，暂保留 Web 回退）。
 - 已补 `AcApp.danmaku(video_id)`：自动分页调用 App 弹幕列表并返回现有 `AcDanmaku`（数据项字段与 `Danmaku` 兼容）。
-- 已补登录态只读查询：个人资料、消息中心读取/清空、时钟、历史、稍后再看、任务面板/完成状态、关注标签、钱包全部查询（余额/优惠券/券记录/支付记录/押金商品/礼包/打赏卡片信息）、追番/关注 feed；写操作仍未实现。
+- 已补登录态只读查询：个人资料、消息中心读取/清空、时钟、历史、稍后再看、任务面板/完成状态、关注标签、钱包全部查询（余额/优惠券/券记录/支付记录/押金商品/礼包/打赏卡片信息）、追番/关注 feed、关注分组/粉丝列表、粉丝团勋章/用户信息、收藏夹/收藏列表、专辑、稿件管理列表；写操作仍未实现。
 - 已补 `AcApp.video(douga_id)`，把 App `douga/info` 响应直接适配到现有 `AcVideo`（标题/封面/计数/分 P/UP 信息）；`article_info` 自动剥离 `ac` 前缀；弹幕列表默认改为 `resource_type=9`（resourceId 为 videoId）。
 - 统一登录 `Acer.login(..., mode='app')` 已实现：Web 保持旧 Cookie 文件格式；App 走 `/rest/app/login/signin` + `/rest/app/token/get`，以 v2 结构保存 cookies/tokens/data；`loading()` 兼容旧格式与 v2；App 登录后 `acer.app` 直接复用 `uid`/`access_token`。
-- 尚未实现：`comment/list`（105001 待解）、账号模块 App provider、消息中心/钱包查询、系统推送、充值/支付、直播主播端。
+- 尚未实现：`comment/list`（105001 待解）、账号模块 App provider、系统推送、充值/支付、直播主播端；消息中心/钱包查询已封装，但钱包接口与 `comment/list` 当前可能返回 `105001`（需要 App `sign`）。
 
 ---
 
-修订记录：v1.0（2026-12-30）待确认目录；v1.1（2026-12-30）按用户确认更新口径，补充凭证/推送/钱包分析，首期 P0/P1 进入实施；v1.2（2026-12-30）记录首期落地结果；v1.3（2026-12-30）补充统一登录 mode 实现记录。
+修订记录：v1.0（2026-12-30）待确认目录；v1.1（2026-12-30）按用户确认更新口径，补充凭证/推送/钱包分析，首期 P0/P1 进入实施；v1.2（2026-12-30）记录首期落地结果；v1.3（2026-12-30）补充统一登录 mode 实现记录；v1.4（2026-12-30）补充真实账号验证、登录健壮性与账号查询落地记录。

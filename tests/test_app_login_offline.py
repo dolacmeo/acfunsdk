@@ -8,6 +8,7 @@ import httpx
 import pytest
 
 from acfunsdk import Acer
+from acfunsdk.exceptions import WabbyWabbo
 from acfunsdk.page.utils import B64s
 
 
@@ -64,10 +65,12 @@ def test_app_login_normalizes_session_and_saves_v2_cookie(tmp_path):
         if request.url.path == '/app/':
             return httpx.Response(200, text='<html>', headers={'set-cookie': '_did=app-did; Path=/'})
         if request.url.path == '/rest/app/login/signin':
+            assert request.url.params.get('product') == 'ACFUN_APP'
+            assert request.headers.get('appVersion') == '7.11.0.1334'
             return httpx.Response(200, json={
                 'result': 0,
                 'token': 'app-token',
-                'acPasstoken': 'pass-token',
+                'acPasstoken': 'demo-pass',
                 'acSecurity': 'ac-sec',
                 'userid': 42,
                 'username': 'appuser',
@@ -99,7 +102,7 @@ def test_app_login_normalizes_session_and_saves_v2_cookie(tmp_path):
         assert 'token' not in acer.data and 'acPasstoken' not in acer.data
         assert acer.client.cookies.get('auth_key') == '42'
         assert acer.client.cookies.get('userId') == '42'
-        assert acer.client.cookies.get('acPasstoken') == 'pass-token'
+        assert acer.client.cookies.get('acPasstoken') == 'demo-pass'
         assert acer.client.cookies.get('old_token') == 'app-token'
         assert acer.client.cookies.get('acfun.midground.api_st') == 'st'
         assert ('POST', '/rest/app/login/signin') in calls
@@ -110,6 +113,7 @@ def test_app_login_normalizes_session_and_saves_v2_cookie(tmp_path):
         assert payload['version'] == 2 and payload['mode'] == 'app'
         assert payload['tokens']['access_token'] == 'app-token'
         assert payload['data']['userId'] == 42
+        assert payload['did'] == 'app-did'
         assert payload['cookies']['old_token'] == 'app-token'
     finally:
         acer.close()
@@ -129,7 +133,7 @@ def test_app_login_uses_token_for_app_requests(tmp_path):
         if request.url.path == '/app/':
             return httpx.Response(200, text='<html>', headers={'set-cookie': '_did=app-did; Path=/'})
         if request.url.path == '/rest/app/login/signin':
-            return httpx.Response(200, json={'result': 0, 'token': 'app-token', 'acPasstoken': 'pass-token', 'userid': 42, 'username': 'appuser'})
+            return httpx.Response(200, json={'result': 0, 'token': 'app-token', 'acPasstoken': 'demo-pass', 'userid': 42, 'username': 'appuser'})
         if request.url.path == '/rest/app/token/get':
             return httpx.Response(200, json={'acfun.midground.api_st': 'st', 'ssecurity': 's', 'userId': '42'})
         if request.url.path.endswith('/favorite/folder/list'):
@@ -166,6 +170,89 @@ def test_app_login_failure_and_invalid_mode(tmp_path):
         acer.close()
 
 
+
+
+
+
+def test_login_failure_rolls_back_partial_state(tmp_path):
+    def handler(request):
+        if request.url.path == '/app/':
+            return httpx.Response(403, text='forbidden')
+        if request.url.path == '/rest/app/login/signin':
+            return httpx.Response(200, json={'result': 0, 'token': 'app-token', 'acPasstoken': 'demo-pass', 'userid': 42, 'username': 'appuser'})
+        if request.url.path == '/rest/app/token/get':
+            return httpx.Response(200, json={'result': 105001, 'error_msg': 'sign required'})
+        raise AssertionError(request.url)
+
+    acer = make_acer(handler, cookie_dir=str(tmp_path))
+    try:
+        with pytest.raises(WabbyWabbo):
+            acer.login('u', 'p', mode='app')
+        assert acer.is_logined is False
+        assert acer.login_mode == 'web'
+        assert acer.tokens == {} and acer.data == {}
+        assert acer.client.cookies.get('old_token') is None
+        assert not (tmp_path / 'u.cookies').exists()
+    finally:
+        acer.close()
+
+
+def test_web_login_personalinfo_missing_userid_keeps_token_userid(tmp_path):
+    def handler(request):
+        if request.url.path == '/rest/web/login/signin':
+            return httpx.Response(200, json={'result': 0, 'userId': 7, 'username': 'webuser'})
+        if request.url.path == '/app/':
+            return httpx.Response(200, text='<html>', headers={'set-cookie': '_did=web-did; Path=/'})
+        if request.url.path == '/rest/web/token/get':
+            return httpx.Response(200, json={'result': 0, 'ssecurity': 's', 'userId': 7, 'acfun.midground.api_st': 'st', 'acfun.midground.api.at': 'at-token'})
+        if request.url.path.endswith('/personalInfo'):
+            return httpx.Response(200, json={'result': 0, 'info': {'userName': 'webuser'}})
+        if request.url.path.endswith('/favorite/folder/list'):
+            return httpx.Response(200, json={'result': 1})
+        raise AssertionError(request.url)
+
+    acer = make_acer(handler, cookie_dir=str(tmp_path))
+    try:
+        assert acer.login('u', 'p') is True
+        assert acer.data['userId'] == 7 and acer.data['userName'] == 'webuser'
+        assert acer.uid == 7
+        assert acer.app._headers()['uid'] == '7'
+    finally:
+        acer.close()
+
+
+def test_web_login_personalinfo_403_falls_back_to_app(tmp_path):
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path)
+        if request.url.path == '/rest/web/login/signin':
+            return httpx.Response(200, json={'result': 0, 'userId': 7, 'username': 'webuser'})
+        if request.url.path == '/app/':
+            return httpx.Response(403, text='forbidden')
+        if request.url.path == '/rest/web/token/get':
+            return httpx.Response(200, json={'result': 0, 'ssecurity': 's', 'userId': 7, 'acfun.midground.api_st': 'st', 'acfun.midground.api.at': 'at-token'})
+        if request.url.path.endswith('/personalInfo'):
+            return httpx.Response(403, text='forbidden')
+        if request.url.path == '/rest/app/user/personalInfo':
+            return httpx.Response(200, json={'result': 0, 'info': {'userId': 7, 'userName': 'webuser', 'avatar': 'a.png'}})
+        if request.url.path.endswith('/favorite/folder/list'):
+            return httpx.Response(200, json={'result': 1})
+        raise AssertionError(request.url)
+
+    acer = make_acer(handler, cookie_dir=str(tmp_path))
+    try:
+        assert acer.login('u', 'p') is True
+        assert acer.login_mode == 'web'
+        assert acer.data['userId'] == 7 and acer.data['userName'] == 'webuser'
+        assert acer.tokens['access_token'] == 'at-token'
+        assert acer.tokens['userId'] == 7
+        assert acer.client.cookies.get('acfun.midground.api_st') == 'st'
+        assert '/rest/app/user/personalInfo' in calls
+    finally:
+        acer.close()
+
+
 def test_app_logout_uses_app_endpoint_and_clears_state(tmp_path):
     calls = []
 
@@ -174,7 +261,7 @@ def test_app_logout_uses_app_endpoint_and_clears_state(tmp_path):
         if request.url.path == '/app/':
             return httpx.Response(200, text='<html>', headers={'set-cookie': '_did=app-did; Path=/'})
         if request.url.path == '/rest/app/login/signin':
-            return httpx.Response(200, json={'result': 0, 'token': 'app-token', 'acPasstoken': 'pass-token', 'userid': 42, 'username': 'appuser'})
+            return httpx.Response(200, json={'result': 0, 'token': 'app-token', 'acPasstoken': 'demo-pass', 'userid': 42, 'username': 'appuser'})
         if request.url.path == '/rest/app/token/get':
             return httpx.Response(200, json={'acfun.midground.api_st': 'st', 'ssecurity': 's', 'userId': '42'})
         if request.url.path.endswith('/favorite/folder/list'):

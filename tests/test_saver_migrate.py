@@ -41,8 +41,12 @@ var LOADED = {
     })
     _write(root / "video" / "4741185" / "cover._", PNG)
     _write(root / "video" / "4741185" / "4741185.mp4", b"video-bytes")
+    _write(root / "video" / "4741185" / "4741185_2.mp4", b"video-bytes-2")
     _write(root / "video" / "4741185" / "data" / "4741185.0.danmaku.json", [
         {"position": 1000, "body": "hi", "mode": 1, "color": 16777215, "size": 25},
+    ])
+    _write(root / "video" / "4741185" / "data" / "4741185.1.danmaku.json", [
+        {"position": 2000, "body": "hi1", "mode": 1, "color": 16777215, "size": 25},
     ])
     _write(root / "bangumi" / "6147910" / "data" / "raw.json", {
         "bangumiTitle": "旧番剧", "bangumiDesc": "desc", "playCount": 7,
@@ -93,8 +97,11 @@ def test_migrate_dry_run_and_real(tmp_path):
     assert detail["title"] == "旧视频" and detail["cover"].endswith("cover.png")
     assert detail["parts"][0]["video"]["path"].endswith(".mp4")
     assert detail["parts"][0]["danmaku"].endswith(".0.danmaku.json")
+    assert len(detail["parts"]) == 2
     danmaku = library.read_json(new / detail["parts"][0]["danmaku"])
     assert danmaku["items"][0]["text"] == "hi"
+    assert detail["parts"][1]["danmaku"].endswith(".1.danmaku.json")
+    assert library.read_json(new / detail["parts"][1]["danmaku"])["items"][0]["text"] == "hi1"
     article = library.read_json(new / "data" / "article" / "37416587.json")
     assert "正文" in article["content"]["text"]
     moment = library.read_json(new / "data" / "moment" / "2797962.json")

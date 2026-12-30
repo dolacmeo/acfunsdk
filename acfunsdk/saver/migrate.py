@@ -383,7 +383,12 @@ class Migrator:
             if rtype == "live":
                 part = src.name.split(".danmaku")[0]
             else:
-                m = re.search(r"[._-](\d+)$", src.stem)
+                base_name = src.name
+                if base_name.endswith(".danmaku.json"):
+                    base_name = base_name[:-len(".danmaku.json")]
+                else:
+                    base_name = src.stem
+                m = re.search(r"[._-](\d+)$", base_name)
                 if m:
                     part = int(m.group(1))
             if isinstance(data, dict) and isinstance(data.get("items"), list):

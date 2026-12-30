@@ -10,7 +10,9 @@
   "comments": "data/bangumi/6147910.comments.json",
   "up": {
     "uid": 39088,
-    "name": "UP主"
+    "name": "UP主",
+    "signature": "把喜欢的内容留在本地，慢慢看。",
+    "fan_count": 43
   },
   "cover": "bangumi/6147910/cover.jpg",
   "members": {
@@ -29,7 +31,12 @@
     "view_count": 200,
     "like_count": 3,
     "comment_count": 1,
-    "bangumi_id": "6147910"
+    "bangumi_id": "6147910",
+    "stow_count": 321,
+    "banana_count": 12,
+    "share_count": 4,
+    "latest_item": "更新至第 2 话",
+    "episode_name": "星海放送部"
   },
   "parts": [
     {

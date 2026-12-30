@@ -74,7 +74,7 @@ def sanitize_html(value: str) -> str:
         parts.append(_html.escape(root.text))
     for child in root:
         if isinstance(child.tag, str):
-            parts.append(etree.tostring(child, encoding="unicode", method="html"))
+            parts.append(etree.tostring(child, encoding="unicode", method="html", with_tail=False))
         else:
             parts.append(_html.escape(child.text or ""))
         if child.tail:
@@ -160,7 +160,7 @@ def rewrite_image_srcs(html: str, mapping: dict[str, str]) -> str:
         out.append(_html.escape(root.text))
     for child in root:
         if isinstance(child.tag, str):
-            out.append(etree.tostring(child, encoding="unicode", method="html"))
+            out.append(etree.tostring(child, encoding="unicode", method="html", with_tail=False))
         else:
             out.append(_html.escape(child.text or ""))
         if child.tail:

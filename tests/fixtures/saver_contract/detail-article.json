@@ -13,7 +13,8 @@
     "name": "UP主",
     "contribute_count": 10,
     "following_count": 166,
-    "fan_count": 43
+    "fan_count": 43,
+    "signature": "把喜欢的内容留在本地，慢慢看。"
   },
   "cover": "article/37416587/cover.jpg",
   "members": {
@@ -37,7 +38,10 @@
     "realm": {
       "realmId": 5,
       "realmName": "杂谈"
-    }
+    },
+    "stow_count": 128,
+    "banana_count": 45,
+    "share_count": 12
   },
   "content": {
     "format": "html",

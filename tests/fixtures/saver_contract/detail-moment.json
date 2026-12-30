@@ -10,7 +10,9 @@
   "comments": "data/moment/2797962.comments.json",
   "up": {
     "uid": 39088,
-    "name": "UP主"
+    "name": "UP主",
+    "signature": "把喜欢的内容留在本地，慢慢看。",
+    "fan_count": 43
   },
   "cover": "moment/2797962/cover.jpg",
   "members": {
@@ -24,7 +26,9 @@
     "tags": [
       "测试"
     ],
-    "view_count": 10
+    "view_count": 10,
+    "banana_count": 5,
+    "share_count": 2
   },
   "content": {
     "format": "html",

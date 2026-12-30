@@ -78,6 +78,12 @@
                   "string",
                   "null"
                 ]
+              },
+              "avatar_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             }
           },
@@ -95,6 +101,21 @@
           },
           "reply_count": {
             "type": "integer"
+          },
+          "floor": {
+            "type": "integer"
+          },
+          "device_model": {
+            "type": "string"
+          },
+          "name_color": {
+            "type": "integer"
+          },
+          "reply_to_uid": {
+            "type": "string"
+          },
+          "reply_to_name": {
+            "type": "string"
           }
         }
       }
@@ -146,6 +167,12 @@
                   "string",
                   "null"
                 ]
+              },
+              "avatar_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             }
           },
@@ -163,6 +190,21 @@
           },
           "reply_count": {
             "type": "integer"
+          },
+          "floor": {
+            "type": "integer"
+          },
+          "device_model": {
+            "type": "string"
+          },
+          "name_color": {
+            "type": "integer"
+          },
+          "reply_to_uid": {
+            "type": "string"
+          },
+          "reply_to_name": {
+            "type": "string"
           }
         }
       }
@@ -216,6 +258,12 @@
                     "string",
                     "null"
                   ]
+                },
+                "avatar_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               }
             },
@@ -233,6 +281,21 @@
             },
             "reply_count": {
               "type": "integer"
+            },
+            "floor": {
+              "type": "integer"
+            },
+            "device_model": {
+              "type": "string"
+            },
+            "name_color": {
+              "type": "integer"
+            },
+            "reply_to_uid": {
+              "type": "string"
+            },
+            "reply_to_name": {
+              "type": "string"
             }
           }
         }

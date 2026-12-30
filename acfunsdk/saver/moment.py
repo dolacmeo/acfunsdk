@@ -34,7 +34,10 @@ class MomentSaver(SaverBase):
         uid = user.get("id") or user.get("uid")
         if uid is None:
             return None
-        return {"uid": uid, "name": str(user.get("name") or user.get("userName") or "")}
+        up = {"uid": uid, "name": str(user.get("name") or user.get("userName") or "")}
+        if isinstance(user.get("signature"), str):
+            up["signature"] = user["signature"]
+        return up
 
     def _texts(self) -> list[str]:
         text = _first(self.raw_data, "replaceUbbText", "content", "ubbContent", "text", default="")
@@ -48,6 +51,8 @@ class MomentSaver(SaverBase):
             "view_count": _to_int(_first(raw, "viewCount", "readCount", default=0)),
             "like_count": _to_int(_first(raw, "likeCount", default=0)),
             "comment_count": _to_int(_first(raw, "commentCountRealValue", "commentCount", default=0)),
+            "banana_count": _to_int(_first(raw, "bananaCount", default=0)),
+            "share_count": _to_int(_first(raw, "shareCount", "forwardCount", default=0)),
         }
 
     @locked_save

@@ -158,24 +158,49 @@ class SaverBase:
     # ---- 评论 ----
     def _comment_entry(self, data: dict, parent_id: str | None = None) -> dict:
         content = data.get("content") or data.get("contentText") or ""
-        html_raw = data.get("contentHtml") or data.get("html") or content_to_html(str(content))
-        html = sanitize_html(str(html_raw))
+        if content:
+            html = content_to_html(str(content))
+        else:
+            html_raw = data.get("contentHtml") or data.get("html") or ""
+            html = sanitize_html(str(html_raw))
         user_id = data.get("userId", data.get("user", {}).get("id") if isinstance(data.get("user"), dict) else None)
         user_name = data.get("userName") or data.get("name") or ""
         if isinstance(data.get("user"), dict):
             user_name = user_name or data["user"].get("name", "")
         pid = data.get("parentId", data.get("rootCommentId", data.get("replyToCommentId", parent_id)))
         pid_str = str(pid) if pid not in (None, "", 0, "0") else None
-        return {
+        user_entry: dict = {"uid": user_id, "name": str(user_name), "avatar": None}
+        head_info = data.get("userHeadImgInfo")
+        if isinstance(head_info, dict):
+            avatar_url = head_info.get("thumbnailImageCdnUrl") or head_info.get("imageCdnUrl")
+            if isinstance(avatar_url, str) and avatar_url:
+                user_entry["avatar_url"] = avatar_url
+        entry: dict = {
             "id": str(data.get("commentId", data.get("id", ""))),
             "parent_id": pid_str,
-            "user": {"uid": user_id, "name": str(user_name), "avatar": None},
+            "user": user_entry,
             "content": str(content),
             "html": html,
             "time": _normalize_time(data.get("timestamp", data.get("postTime", data.get("time", 0)))),
             "like_count": _to_int(data.get("likeCount", 0)),
             "reply_count": _to_int(data.get("replyCount", data.get("subCommentCount", 0))),
         }
+        floor = _to_int(data.get("floor", 0))
+        if floor > 0:
+            entry["floor"] = floor
+        device_model = str(data.get("deviceModel") or "")
+        if device_model:
+            entry["device_model"] = device_model
+        name_color = _to_int(data.get("nameColor", 0))
+        if name_color > 0:
+            entry["name_color"] = name_color
+        reply_to = data.get("replyTo", 0)
+        if reply_to not in (None, "", 0, "0"):
+            entry["reply_to_uid"] = str(reply_to)
+        reply_to_name = str(data.get("replyToUserName") or "")
+        if reply_to_name:
+            entry["reply_to_name"] = reply_to_name
+        return entry
 
     def load_comments(self, obj: Any | None = None):
         obj = self.obj if obj is None else obj

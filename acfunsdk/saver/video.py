@@ -33,6 +33,8 @@ class VideoSaver(SaverBase):
             return None
         user: dict = raw["user"] if isinstance(raw.get("user"), dict) else {}
         up = {"uid": uid, "name": str(name or "")}
+        if isinstance(user.get("signature"), str):
+            up["signature"] = user["signature"]
         for key, raw_key in (("contribute_count", "contributeCount"), ("following_count", "followingCount"), ("fan_count", "fanCount")):
             value = user.get(raw_key)
             if value is not None:
@@ -56,6 +58,9 @@ class VideoSaver(SaverBase):
             "like_count": _to_int(_first(raw, "likeCount", default=0)),
             "comment_count": _to_int(_first(raw, "commentCountRealValue", "commentCount", default=0)),
             "channel": raw.get("channel") if isinstance(raw.get("channel"), dict) else None,
+            "stow_count": _to_int(_first(raw, "stowCount", "favoriteCount", default=0)),
+            "banana_count": _to_int(_first(raw, "bananaCount", default=0)),
+            "share_count": _to_int(_first(raw, "shareCount", "shareCountValue", default=0)),
         }
 
     def _part_specs(self) -> list[dict]:

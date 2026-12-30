@@ -27,6 +27,8 @@ class BangumiSaver(SaverBase):
         if uid is None:
             return None
         up = {"uid": uid, "name": str(user.get("name") or user.get("userName") or "")}
+        if isinstance(user.get("signature"), str):
+            up["signature"] = user["signature"]
         for key, raw_key in (("contribute_count", "contributeCount"), ("following_count", "followingCount"), ("fan_count", "fanCount")):
             value = user.get(raw_key)
             if value is not None:
@@ -50,6 +52,11 @@ class BangumiSaver(SaverBase):
             "like_count": _to_int(_first(data, "bangumiLikeCount", "likeCount", default=0)),
             "comment_count": _to_int(_first(data, "commentCount", default=0)),
             "bangumi_id": str(getattr(self.obj, "resource_id", self.id)),
+            "latest_item": str(_first(data, "latestItem", "latestEpisodeName", default="") or ""),
+            "episode_name": str(_first(data, "episodeName", default="") or ""),
+            "stow_count": _to_int(_first(data, "stowCount", default=0)),
+            "banana_count": _to_int(_first(data, "bangumiBananaCount", "bananaCount", default=0)),
+            "share_count": _to_int(_first(data, "shareCount", default=0)),
         }
 
     def _part_specs(self) -> list[dict]:

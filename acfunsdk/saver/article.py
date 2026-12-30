@@ -20,6 +20,8 @@ class ArticleSaver(SaverBase):
         if uid is None:
             return None
         up = {"uid": uid, "name": str(user.get("name") or user.get("userName") or "")}
+        if isinstance(user.get("signature"), str):
+            up["signature"] = user["signature"]
         for key, raw_key in (("contribute_count", "contributeCount"), ("following_count", "followingCount"), ("fan_count", "fanCount")):
             value = user.get(raw_key)
             if value is not None:
@@ -60,6 +62,9 @@ class ArticleSaver(SaverBase):
             "comment_count": _to_int(_first(raw, "commentCountRealValue", "commentCount", default=0)),
             "channel": raw.get("channel") if isinstance(raw.get("channel"), dict) else None,
             "realm": raw.get("realm") if isinstance(raw.get("realm"), dict) else None,
+            "stow_count": _to_int(_first(raw, "stowCount", "favoriteCount", default=0)),
+            "banana_count": _to_int(_first(raw, "bananaCount", default=0)),
+            "share_count": _to_int(_first(raw, "shareCount", "shareCountValue", default=0)),
         }
 
     @locked_save

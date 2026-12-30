@@ -7,6 +7,7 @@ import uuid
 from typing import Any, Iterable
 
 from ..exceptions import AcExploded, WabbyWabbo, need_login
+from ..page.danmaku import AcDanmaku
 from ..page.video import AcVideo
 from ..source import AcSource
 
@@ -311,6 +312,30 @@ class AcApp:
     def new_danmaku_preload(self, video_id: str | int) -> dict:
         """弹幕预加载：POST /rest/app/new-danmaku/preload（表单）。"""
         return self._request('POST', '/rest/app/new-danmaku/preload', data={'videoId': str(video_id)})
+
+    def danmaku(self, video_id: int, parent=None, count: int = 200,
+                enable_advanced: bool = True, sort_type: int = 1, asc: bool = False,
+                max_pages: int = 10) -> AcDanmaku:
+        """返回复用现有 ``AcDanmaku`` 的 App 弹幕集合（自动分页，最多 max_pages 页）。"""
+        all_data: list[dict] = []
+        pcursor = ''
+        seen_cursors: set[str] = set()
+        page = 0
+        while page < max(1, max_pages):
+            payload = self.new_danmaku_list(
+                video_id, resource_type=9, enable_advanced=enable_advanced,
+                pcursor=pcursor, count=count, sort_type=sort_type, asc=asc,
+            )
+            page += 1
+            items = payload.get('danmakus') or []
+            all_data.extend(items)
+            next_cursor = str(payload.get('pcursor') or '')
+            total = int(payload.get('totalCount') or 0)
+            if not items or not next_cursor or next_cursor in seen_cursors or (total and len(all_data) >= total):
+                break
+            seen_cursors.add(next_cursor)
+            pcursor = next_cursor
+        return AcDanmaku(self.acer, video_id, parent, data=all_data)
 
     # ---- 番剧 / 文章 / 用户 / 排行 ----
     def new_bangumi_detail(self, bangumi_id: int) -> dict:

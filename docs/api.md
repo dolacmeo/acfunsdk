@@ -1189,6 +1189,7 @@ with Acer() as acer:
 | `discovery_tags(pcursor='', resource_count_per_tag=3)` | `POST /rest/app/discovery/feed/tags` |
 | `douga_info(douga_id, mkey=None, video_id=None)` | `GET /rest/app/douga/info` |
 | `video(douga_id, data=None)` | 复用现有 `AcVideo`：未传 `data` 时调用 `douga_info` 并返回 `AcVideo` 对象 |
+| `danmaku(video_id, parent=None, count=200, enable_advanced=True, sort_type=1, asc=False, max_pages=10)` | 复用现有 `AcDanmaku`：自动分页调用 `new_danmaku_list` 并返回弹幕集合 |
 | `search_video(keyword, request_id=None, sort_type=1, channel_id=None, pcursor='', mkey=None, arubamu_id=None)` | `GET /rest/app/search/video` |
 | `new_danmaku_list(resource_id, resource_type=9, enable_advanced=True, pcursor='', count=20, sort_type=1, asc=False)` | `POST /rest/app/new-danmaku/list`；`resource_id` 为视频 `videoId`（分 P id），`resource_type=9` |
 

@@ -180,6 +180,35 @@ def test_app_module_export():
     assert app_module.AcApp is AcApp
     assert app_module.APP_VERSION == '7.11.0.1334'
 
+def test_app_danmaku_adapter_paginates():
+    from acfunsdk.page.danmaku import AcDanmaku, Danmaku
+
+    pages = []
+
+    def handler(request):
+        pages.append(form_body(request))
+        if len(pages) == 1:
+            return httpx.Response(200, json={'result': 0, 'pcursor': 'p2', 'totalCount': 3, 'danmakus': [
+                {'danmakuId': 1, 'body': 'a', 'position': 10, 'userId': 9},
+                {'danmakuId': 2, 'body': 'b', 'position': 20, 'userId': 9},
+            ]})
+        return httpx.Response(200, json={'result': 0, 'pcursor': '', 'totalCount': 3, 'danmakus': [
+            {'danmakuId': 3, 'body': 'c', 'position': 30, 'userId': 9},
+        ]})
+
+    acer, _ = make_acer(handler)
+    try:
+        obj = acer.app.danmaku(6430725)
+        assert isinstance(obj, AcDanmaku)
+        assert len(obj.danmaku_data) == 3
+        items = obj.list()
+        assert isinstance(items[0], Danmaku)
+        assert [x.body for x in items] == ['a', 'b', 'c']
+        assert pages[0]['resourceId'] == '6430725' and pages[0]['resourceType'] == '9'
+        assert pages[1]['pcursor'] == 'p2'
+    finally:
+        acer.close()
+
 def test_app_login_queries_and_list_encoding():
     def handler(request):
         calls.append(request)

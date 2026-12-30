@@ -360,6 +360,8 @@ print(acer.app.selection_feed(count=10))
 video = acer.app.video(4741185)   # 复用现有 AcVideo
 print(video.title, video.video_list)
 print(acer.app.new_danmaku_list(6430725))  # videoId, resourceType=9
+danmaku = acer.app.danmaku(6430725)       # 复用现有 AcDanmaku
+print(len(danmaku.list()))
 print(acer.app.search_video('猫'))
 ```
 

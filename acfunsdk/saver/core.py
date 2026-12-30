@@ -22,6 +22,8 @@ class SaverConfig:
     web_manifest_sha256: str | None = None
     include_video: bool = True
     include_comments: bool = True
+    # 保存评论时默认不下载评论用户头像；显式传 True（或 CLI --comment-avatars）才落盘
+    include_comment_avatars: bool = False
     include_danmaku: bool = True
     include_scenes: bool = True
     timeout: float = 30.0

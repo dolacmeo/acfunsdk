@@ -85,7 +85,7 @@ class MomentSaver(SaverBase):
         images = list(dict.fromkeys(content_images + downloaded))
         up = self._up()
         if up:
-            self.add_member(up.get("uid"), up.get("name", ""), None)
+            self.add_member(up.get("uid"), up.get("name", ""), self._save_up_avatar(up))
         detail = {
             "schema": library.SCHEMA,
             "type": self.rtype,

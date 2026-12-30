@@ -89,6 +89,29 @@ def make_acer(tmp_path: Path) -> Acer:
     return acer
 
 
+
+
+def test_up_counts_use_value_fallback_for_formatted_strings(tmp_path):
+    from acfunsdk.saver.article import ArticleSaver
+    from acfunsdk.saver.bangumi import BangumiSaver
+    from acfunsdk.saver.video import VideoSaver
+    acer = make_acer(tmp_path)
+    saver = AcSaver(acer, tmp_path / "save", SaverConfig())
+    raw = {"user": {
+        "id": 39088, "name": "UP主",
+        "contributeCount": "137", "contributeCountValue": 137,
+        "followingCount": "43", "followingCountValue": 43,
+        "fanCount": "28.6万", "fanCountValue": 286899,
+    }}
+    for cls in (VideoSaver, ArticleSaver, BangumiSaver):
+        obj = SimpleNamespace(resource_id="4741185", raw_data=raw)
+        up = cls(saver, obj)._up()
+        assert up["uid"] == 39088 and up["name"] == "UP主"
+        assert up["contribute_count"] == 137
+        assert up["following_count"] == 43
+        assert up["fan_count"] == 286899
+
+
 def test_video_saver_contract_and_index(tmp_path, monkeypatch):
     acer = make_acer(tmp_path)
     cover = make_png(tmp_path, "video.png")
@@ -454,3 +477,184 @@ def test_concurrent_writes_rebuild_and_verify(tmp_path):
     report = library.rebuild_index(root)
     assert report["ok"] and report["counts"]["article"] == 20
     assert library.verify(root)["ok"] is True
+
+
+def _avatar_acer(tmp_path, requested=None, fail=False):
+    def handler(request):
+        url = str(request.url)
+        if requested is not None:
+            requested.append(url)
+        if fail or "imgs.aixifan.com" not in url:
+            return httpx.Response(500)
+        return httpx.Response(200, content=PNG, headers={"Content-Type": "image/png"})
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    return Acer._from_parts(client, config={"saver_path": str(tmp_path / "save")})
+
+
+def _avatar_comment(uid=7, url="https://imgs.aixifan.com/style/image/201907/abc.jpg"):
+    return {
+        "commentId": 11, "userId": uid, "userName": "评论用户", "content": "hello",
+        "postTime": 1790000000000, "likeCount": 0, "replyCount": 0,
+        "userHeadImgInfo": {"thumbnailImageCdnUrl": url},
+    }
+
+
+def test_comment_avatar_thumb_url_rules():
+    from acfunsdk.saver.avatars import comment_avatar_thumb_url
+    assert comment_avatar_thumb_url("https://imgs.aixifan.com/style/image/a.jpg") == (
+        "https://imgs.aixifan.com/style/image/a.jpg?imageView2/1/w/80/h/80")
+    assert comment_avatar_thumb_url("https://imgs.aixifan.com/a.jpg?imageslim") == (
+        "https://imgs.aixifan.com/a.jpg?imageslim&imageView2/1/w/80/h/80")
+    assert comment_avatar_thumb_url("https://imgs.aixifan.com/a.jpg?imageView2/1/w/100/h/100") == (
+        "https://imgs.aixifan.com/a.jpg?imageView2/1/w/100/h/100")
+    assert comment_avatar_thumb_url("http://thirdqq.qlogo.cn/g?b=oidb&k=x") == "http://thirdqq.qlogo.cn/g?b=oidb&k=x"
+
+
+def test_save_comments_downloads_local_avatar_thumbnails(tmp_path):
+    from acfunsdk.saver.video import VideoSaver
+    requested = []
+    acer = _avatar_acer(tmp_path, requested=requested)
+    saver = AcSaver(acer, tmp_path / "save", SaverConfig(include_comment_avatars=True))
+    vs = VideoSaver(saver, SimpleNamespace(resource_id="4741185", raw_data={}))
+    comments = FakeComments(root=[_avatar_comment()])
+    rel = vs.save_comments(comments)
+    data = library.read_json(saver.root / rel)
+    user = data["root"][0]["user"]
+    assert user["avatar"] == "member/7/avatar.png"
+    assert user["avatar_url"] == "https://imgs.aixifan.com/style/image/201907/abc.jpg"
+    assert (saver.root / "member/7/avatar.png").read_bytes() == PNG
+    assert len(requested) == 1 and "imageView2/1/w/80/h/80" in requested[0]
+    # 再次保存复用已有本地头像，不重复请求
+    vs.save_comments(comments)
+    assert len(requested) == 1
+
+
+def test_save_comments_avatar_can_be_disabled_or_fail_soft(tmp_path):
+    from acfunsdk.saver.video import VideoSaver
+    requested = []
+    acer = _avatar_acer(tmp_path, requested=requested)
+    # 默认（include_comment_avatars=False）不下载评论头像
+    saver = AcSaver(acer, tmp_path / "save", SaverConfig())
+    vs = VideoSaver(saver, SimpleNamespace(resource_id="4741186", raw_data={}))
+    rel = vs.save_comments(FakeComments(root=[_avatar_comment()]))
+    assert requested == []
+    assert library.read_json(saver.root / rel)["root"][0]["user"]["avatar"] is None
+
+    failing = _avatar_acer(tmp_path, fail=True)
+    saver2 = AcSaver(failing, tmp_path / "save2", SaverConfig(include_comment_avatars=True))
+    vs2 = VideoSaver(saver2, SimpleNamespace(resource_id="4741187", raw_data={}))
+    rel2 = vs2.save_comments(FakeComments(root=[_avatar_comment()]))
+    data = library.read_json(saver2.root / rel2)
+    assert data["root"][0]["user"]["avatar"] is None
+    assert any("评论头像保存失败" in w for w in vs2.warnings)
+
+
+def test_backfill_comment_avatars(tmp_path):
+    from acfunsdk.saver.avatars import backfill_comment_avatars
+    root = tmp_path / "lib"
+    path = root / "data" / "video" / "1.comments.json"
+    path.parent.mkdir(parents=True)
+    payload = {"schema": 1, "type": "video", "id": "1", "total": 1,
+               "hot": [], "root": [{"id": "11", "parent_id": None,
+                   "user": {"uid": 7, "name": "评论用户", "avatar": None,
+                            "avatar_url": "https://imgs.aixifan.com/style/image/201907/abc.jpg"},
+                   "content": "hi", "html": "hi", "time": 1, "like_count": 0, "reply_count": 0}],
+               "sub": {}}
+    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    requested = []
+    acer = _avatar_acer(tmp_path, requested=requested)
+    report = backfill_comment_avatars(root, acer=acer, workers=2)
+    assert report["ok"] and report["users"] == 1 and report["downloaded"] == 1
+    assert report["updated_entries"] == 1 and report["files_updated"] == 1
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["root"][0]["user"]["avatar"] == "member/7/avatar.png"
+    assert (root / "member/7/avatar.png").read_bytes() == PNG
+    assert len(requested) == 1
+    # 幂等：第二次全部复用本地文件，不再联网
+    report2 = backfill_comment_avatars(root, acer=acer, workers=2)
+    assert report2["existing"] == 1 and report2["downloaded"] == 0 and report2["updated_entries"] == 0
+    assert len(requested) == 1
+    # dry-run 不写文件、不下载
+    root2 = tmp_path / "lib2"
+    path2 = root2 / "data" / "video" / "1.comments.json"
+    path2.parent.mkdir(parents=True)
+    path2.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    dry = backfill_comment_avatars(root2, acer=acer, dry_run=True)
+    assert dry["would_download"] == 1 and not (root2 / "member").exists()
+    assert json.loads(path2.read_text(encoding="utf-8"))["root"][0]["user"]["avatar"] is None
+
+
+def test_content_save_stores_up_avatar_shared_by_uid(tmp_path, monkeypatch):
+    from acfunsdk.saver.article import ArticleSaver
+    from acfunsdk.saver.bangumi import BangumiSaver
+    from acfunsdk.saver.moment import MomentSaver
+    import acfunsdk.saver.download as dl
+    monkeypatch.setattr(dl, "download_m3u8", lambda ffmpeg, url, dest, **kw: (Path(dest).write_bytes(b"mp4"), Path(dest))[1])
+    requested = []
+    acer = _avatar_acer(tmp_path, requested=requested)
+    head = "https://imgs.aixifan.com/style/image/201907/up.jpg"
+    video = AcVideo(acer, 4741185, data={
+        "title": "测试视频", "coverUrl": None, "description": "", "tagList": [],
+        "createTimeMillis": 1780000000000, "viewCount": 1,
+        "user": {"id": 39088, "name": "UP", "headUrl": head,
+                 "avatarImage": "https://imgs.aixifan.com/frame-only.gif"},
+        "videoList": [{"id": 4741185, "title": "P1"}],
+    })
+    video.video = lambda index: FakeVideoItem(4741185, [])
+    video.comment = lambda: FakeComments()
+    saver = AcSaver(acer, tmp_path / "save", SaverConfig(include_scenes=False))
+    result = saver.get_saver(video).save_all()
+    assert result.ok and result.status == "ok"
+    detail = library.read_json(saver.root / result.detail)
+    assert detail["members"]["39088"]["avatar"] == "member/39088/avatar.png"
+    assert (saver.root / "member/39088/avatar.png").read_bytes() == PNG
+    assert requested == [head]  # 保存的是 headUrl 头像，而不是 avatarImage 头像框
+    # 同一 uid 再次保存其他内容：复用已有 member/<uid>/avatar.*，不重复下载
+    video2 = AcVideo(acer, 4741186, data={
+        "title": "第二个视频", "coverUrl": None, "description": "", "tagList": [],
+        "createTimeMillis": 1780000000000, "viewCount": 1,
+        "user": {"id": 39088, "name": "UP", "headUrl": head},
+        "videoList": [{"id": 4741186, "title": "P1"}],
+    })
+    video2.video = lambda index: FakeVideoItem(4741186, [])
+    video2.comment = lambda: FakeComments()
+    result2 = saver.get_saver(video2).save_all()
+    assert result2.ok
+    detail2 = library.read_json(saver.root / result2.detail)
+    assert detail2["members"]["39088"]["avatar"] == "member/39088/avatar.png"
+    assert len(requested) == 1
+
+    # 其他内容类型的 raw 头像字段提取：article/moment 用 raw.user，bangumi 用 raw.data.user
+    class _Obj:
+        def __init__(self, raw):
+            self.resource_id = "1"
+            self.raw_data = raw
+    saver2 = AcSaver(acer, tmp_path / "save3", SaverConfig())
+    a = ArticleSaver(saver2, _Obj({"user": {"id": 1, "name": "a", "headUrl": head}}))
+    assert a._raw_user_avatar_url() == head
+    b = BangumiSaver(saver2, _Obj({"data": {"user": {"id": 2, "name": "b", "headUrl": head}}}))
+    assert b._raw_user_avatar_url() == head
+    m = MomentSaver(saver2, _Obj({"user": {"id": 3, "name": "m", "userHeadImgInfo": {
+        "thumbnailImage": {"cdnUrls": [{"url": head}]}}}}))
+    assert m._raw_user_avatar_url() == head
+    frame_only = MomentSaver(saver2, _Obj({"user": {"id": 4, "name": "f",
+        "avatarImage": "https://imgs.aixifan.com/frame-only.gif"}}))
+    assert frame_only._raw_user_avatar_url() is None
+
+
+def test_comment_entry_keeps_avatar_frame_fields(tmp_path):
+    from acfunsdk.saver.video import VideoSaver
+    saver = AcSaver(make_acer(tmp_path), tmp_path / "save", SaverConfig())
+    vs = VideoSaver(saver, SimpleNamespace(resource_id="1", raw_data={}))
+    entry = vs._comment_entry({
+        "commentId": 1, "userId": 7, "userName": "u", "content": "hi",
+        "avatarFrame": 1395,
+        "avatarFrameImgInfo": {"thumbnailImage": {"cdnUrls": [{"url": "https://imgs.aixifan.com/frame.gif"}]}},
+    })
+    assert entry["user"]["avatar_frame"] == 1395
+    assert entry["user"]["avatar_frame_url"] == "https://imgs.aixifan.com/frame.gif"
+    no_frame = vs._comment_entry({"commentId": 2, "userId": 8, "userName": "v", "content": "x", "avatarFrame": 0})
+    assert "avatar_frame" not in no_frame["user"] and "avatar_frame_url" not in no_frame["user"]
+    pc_pref = vs._comment_entry({"commentId": 3, "userId": 9, "userName": "w", "content": "y",
+                                 "avatarFrame": 396, "avatarFramePcImg": "https://imgs.aixifan.com/pc.gif"})
+    assert pc_pref["user"]["avatar_frame_url"] == "https://imgs.aixifan.com/pc.gif"

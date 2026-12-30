@@ -34,6 +34,9 @@ def _write_fixture(tmp_path: Path):
     (web / "assets").mkdir(parents=True)
     (web / "index.html").write_text("<!doctype html><div id=app></div>", encoding="utf-8")
     (web / "assets" / "app.js").write_text("console.log(1)", encoding="utf-8")
+    (web / "assets" / "index-AbCdEf12.js").write_text("console.log(2)", encoding="utf-8")
+    (web / "assets" / "css").mkdir()
+    (web / "assets" / "css" / "space.css").write_text("body{}", encoding="utf-8")
     return root, web
 
 
@@ -75,6 +78,7 @@ def test_server_routes_range_and_security(tmp_path):
         status, headers, body = _request(port, "/")
         assert status == 200 and b"id=app" in body
         assert "content-security-policy" in headers
+        assert "https://imgs.aixifan.com" in headers["content-security-policy"]
         assert headers.get("x-content-type-options") == "nosniff"
 
         status, headers, body = _request(port, "/data/index.json")
@@ -87,8 +91,16 @@ def test_server_routes_range_and_security(tmp_path):
         assert status == 404
         assert b"<html" not in _request(port, "/data/video/missing.json")[2].lower()
 
-        status, headers, body = _request(port, "/assets/app.js")
+        status, headers, body = _request(port, "/assets/index-AbCdEf12.js")
         assert status == 200 and "immutable" in headers["cache-control"]
+        # 非指纹静态资源（手写 css、原版 js）不能 immutable，必须走 ETag 重校验，否则更新后用户一直用旧缓存
+        status, headers, body = _request(port, "/assets/app.js")
+        assert status == 200 and headers["cache-control"] == "no-cache"
+        status, headers, body = _request(port, "/assets/css/space.css")
+        assert status == 200 and headers["cache-control"] == "no-cache"
+        etag = headers["etag"]
+        status, _, body = _request(port, "/assets/css/space.css", headers={"If-None-Match": etag})
+        assert status == 304 and body == b""
         status, _, _ = _request(port, "/assets/missing", headers={"Accept": "text/html"})
         assert status == 404
 
@@ -125,6 +137,19 @@ def test_server_routes_range_and_security(tmp_path):
         assert status == 403
         status, _, _ = _request(port, "/media/video%5c..%5cdata/index.json")
         assert status in (400, 403)
+
+        status, headers, body = _request(port, "/", headers={"Accept": "text/html"})
+        assert "img-src 'self' data:" in headers.get("content-security-policy", "")
+        assert body
+
+        for legacy_html in ("/anime.html", "/feed.html", "/index.html", "/video/1/1.html", "/bangumi/2/2.html"):
+            status, _, body = _request(port, legacy_html, headers={"Accept": "text/html"})
+            assert status == 200 and b"id=app" in body
+
+        status, _, _ = _request(port, "/assets/missing.html", headers={"Accept": "text/html"})
+        assert status == 404
+        status, _, _ = _request(port, "/style.css", headers={"Accept": "text/html"})
+        assert status == 404
 
         status, _, body = _request(port, "/video/1", headers={"Accept": "text/html"})
         assert status == 200 and b"id=app" in body

@@ -140,13 +140,21 @@ class Acer:
         headers = self.config.get("header", AcSource.header)
         if isinstance(headers, dict):
             headers = headers.copy()
-        return httpx.Client(
+        kwargs = dict(
             headers=headers,
             timeout=self.config.get("timeout", 10),
             follow_redirects=self.config.get("follow_redirects", True),
             proxy=self.config.get("proxy", None),
-            trust_env=self.config.get("trust_env", True),
         )
+        trust_env = self.config.get("trust_env", True)
+        try:
+            return httpx.Client(trust_env=trust_env, **kwargs)
+        except httpx.InvalidURL:
+            if not trust_env:
+                raise
+            # 系统 NO_PROXY 含 httpx 无法解析的条目（如 "[::1]"）时退回不读取环境代理，避免构造客户端直接崩溃
+            self.config["trust_env"] = False
+            return httpx.Client(trust_env=False, **kwargs)
 
     @staticmethod
     def _backoff(attempt: int) -> float:

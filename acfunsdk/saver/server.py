@@ -6,6 +6,7 @@ import json
 import logging
 import mimetypes
 import os
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -19,7 +20,9 @@ from .library import MEDIA_ROOTS, SAVER_TYPES
 logger = logging.getLogger(__name__)
 
 CSP = (
-    "default-src 'self'; img-src 'self'; media-src 'self'; "
+    "default-src 'self'; img-src 'self' data: https://imgs.aixifan.com "
+    "https://tx-free-imgs.acfun.cn https://tx-free-imgs2.acfun.cn "
+    "https://ali-imgs.acfun.cn https://thirdqq.qlogo.cn; media-src 'self'; "
     "style-src 'self' 'unsafe-inline'; script-src 'self'; "
     "connect-src 'self'; object-src 'none'; base-uri 'self'"
 )
@@ -28,6 +31,15 @@ CSP = (
 def _etag(path: Path) -> str:
     st = path.stat()
     return f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+
+
+def _is_immutable_asset(rel: str) -> bool:
+    """仅 Vite 带内容哈希的根级产物可长期缓存；手写 css/js 与原版静态资源需要 ETag 重校验。"""
+    if rel.startswith("assets/"):
+        rel = rel[len("assets/"):]
+    if "/" in rel:
+        return False
+    return bool(re.match(r"^[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8,}\.(?:js|css)$", rel))
 
 
 def _guess_mime(path: Path) -> str:
@@ -328,7 +340,11 @@ class SaverRequestHandler(BaseHTTPRequestHandler):
         rel = path.lstrip("/")
         target = self._resolve_inside(web_dir, rel)
         if target is not None and target.is_file():
-            cache = "public, max-age=31536000, immutable" if path.startswith("/assets/") else "no-cache"
+            if path.startswith("/assets/"):
+                cache = ("public, max-age=31536000, immutable" if _is_immutable_asset(rel)
+                         else "no-cache")
+            else:
+                cache = "no-cache"
             self._serve_file(target, head=head, cache=cache, csp=target.suffix.lower() == ".html", allow_range=False)
             return
         if head or "text/html" not in accept:
@@ -337,7 +353,10 @@ class SaverRequestHandler(BaseHTTPRequestHandler):
         if path.startswith(("/assets/", "/data/", "/media/")):
             self._send_error(404, "Not Found")
             return
-        if Path(path).suffix:
+        # 允许旧版 /anime.html、/video/<id>/<id>.html 等 HTML 入口回退到前端路由；
+        # 非 .html 静态资源扩展名仍严格返回 404，避免把脚本/图片请求回退成 HTML。
+        suffix = Path(path).suffix.lower()
+        if suffix and suffix != ".html":
             self._send_error(404, "Not Found")
             return
         index = web_dir / "index.html"

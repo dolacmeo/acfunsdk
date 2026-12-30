@@ -5,10 +5,12 @@ from __future__ import annotations
 import functools
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 from . import library
+from .avatars import comment_avatar_thumb_url, find_member_avatar
 from .download import (build_scenes, danmaku_to_contract, download_media, ensure_ffmpeg)
 from .errors import FfmpegNotFoundError, SaverError, SavePartialError
 from .sanitize import content_to_html, sanitize_html
@@ -137,7 +139,8 @@ class SaverBase:
             self.warnings.append(f"图片保存失败 {url}: {exc}")
             return None
 
-    def save_member_avatar(self, uid: Any, url: str | None, *, force: bool = False) -> str | None:
+    def save_member_avatar(self, uid: Any, url: str | None, *, force: bool = False,
+                           warn: bool = True) -> str | None:
         if uid is None or not url:
             return None
         try:
@@ -147,7 +150,8 @@ class SaverBase:
             )
             return self.rel(path)
         except Exception as exc:  # noqa: BLE001
-            self.warnings.append(f"头像保存失败 {url}: {exc}")
+            if warn:
+                self.warnings.append(f"头像保存失败 {url}: {exc}")
             return None
 
     def add_member(self, uid: Any, name: str = "", avatar: str | None = None) -> None:
@@ -175,6 +179,12 @@ class SaverBase:
             avatar_url = head_info.get("thumbnailImageCdnUrl") or head_info.get("imageCdnUrl")
             if isinstance(avatar_url, str) and avatar_url:
                 user_entry["avatar_url"] = avatar_url
+        frame_id = _to_int(data.get("avatarFrame", 0))
+        if frame_id > 0:
+            user_entry["avatar_frame"] = frame_id
+        frame_url = self._frame_url_from(data)
+        if frame_url:
+            user_entry["avatar_frame_url"] = frame_url
         entry: dict = {
             "id": str(data.get("commentId", data.get("id", ""))),
             "parent_id": pid_str,
@@ -201,6 +211,30 @@ class SaverBase:
         if reply_to_name:
             entry["reply_to_name"] = reply_to_name
         return entry
+
+    @staticmethod
+    def _frame_url_from(data: dict) -> str | None:
+        """从评论/用户数据取头像框图片 URL（PC 优先，其次通用信息，最后移动端）。"""
+        def _http(value: Any) -> str | None:
+            return value if isinstance(value, str) and value.startswith(("http://", "https://")) else None
+
+        for key in ("avatarFramePcImg", "avatarFrameUrl"):
+            url = _http(data.get(key))
+            if url:
+                return url
+        info = data.get("avatarFrameImgInfo")
+        if isinstance(info, dict):
+            thumb = info.get("thumbnailImage")
+            if isinstance(thumb, dict):
+                urls = thumb.get("cdnUrls")
+                if isinstance(urls, list) and urls and isinstance(urls[0], dict):
+                    url = _http(urls[0].get("url"))
+                    if url:
+                        return url
+            url = _http(info.get("thumbnailImageCdnUrl"))
+            if url:
+                return url
+        return _http(data.get("avatarFrameMobileImg"))
 
     def load_comments(self, obj: Any | None = None):
         obj = self.obj if obj is None else obj
@@ -244,11 +278,104 @@ class SaverBase:
         total = getattr(comments, "total", None)
         if not isinstance(total, int) or total <= 0:
             total = len(root) + sum(len(v) for v in sub.values())
+        if getattr(self.config, "include_comment_avatars", False):
+            all_entries = [*hot, *root, *(x for items in sub.values() for x in items)]
+            self._save_comment_avatars(all_entries)
         data = {"schema": library.SCHEMA, "type": self.rtype, "id": self.id,
                 "total": total, "hot": hot, "root": root, "sub": sub}
         rel = library.comments_rel(self.rtype, self.id)
         library.atomic_write_json(self.root / rel, data)
         return rel
+
+    def _save_comment_avatars(self, entries: list[dict]) -> None:
+        """保存评论时顺带把评论用户头像下载为本地 80x80 缩略图，并写入 user.avatar。
+
+        - 已存在的 member/<uid>/avatar.* 直接复用（旧库/重复保存不重复下载）；
+        - 并发下载（最多 8 路），单条失败不阻塞评论保存，失败汇总为一条 warning；
+        - 保留 avatar_url 原字段，前端可在本地头像缺失时做在线兜底。
+        """
+        wanted: dict[str, str] = {}
+        for entry in entries:
+            user = entry.get("user") if isinstance(entry, dict) else None
+            if not isinstance(user, dict) or user.get("avatar"):
+                continue
+            uid = user.get("uid")
+            url = user.get("avatar_url")
+            if uid is None or str(uid) == "" or not isinstance(url, str) or not url:
+                continue
+            wanted.setdefault(str(uid), url)
+        if not wanted:
+            return
+        results: dict[str, str | None] = {}
+        todo: dict[str, str] = {}
+        for uid, url in wanted.items():
+            existing = find_member_avatar(self.root, uid)
+            if existing:
+                results[uid] = existing
+            else:
+                todo[uid] = url
+        failed = 0
+        if todo:
+            def worker(item: tuple[str, str]) -> tuple[str, str | None]:
+                uid, url = item
+                return uid, self.save_member_avatar(
+                    uid, comment_avatar_thumb_url(url), warn=False)
+
+            pool_size = max(1, min(8, len(todo)))
+            with ThreadPoolExecutor(max_workers=pool_size) as pool:
+                for uid, rel in pool.map(worker, todo.items()):
+                    results[uid] = rel
+                    if not rel:
+                        failed += 1
+        if failed:
+            self.warnings.append(f"评论头像保存失败 {failed}/{len(wanted)} 个")
+        for entry in entries:
+            user = entry.get("user") if isinstance(entry, dict) else None
+            if not isinstance(user, dict):
+                continue
+            rel = results.get(str(user.get("uid")))
+            if rel and not user.get("avatar"):
+                user["avatar"] = rel
+
+    def _raw_user_avatar_url(self) -> str | None:
+        """从 raw 用户对象取作者头像 URL（headUrl / userHeadImgInfo 缩略图）。
+
+        注意：raw.user.avatarImage 是头像框（avatarFramePcImg），不是头像本身，不使用。
+        """
+        raw = self.raw_data
+        data_raw = raw.get("data")
+        data: dict = data_raw if isinstance(data_raw, dict) else {}
+        user_raw = raw.get("user")
+        user: Any = user_raw if isinstance(user_raw, dict) else None
+        if user is None:
+            nested = data.get("user")
+            if isinstance(nested, dict):
+                user = nested
+        if not isinstance(user, dict):
+            return None
+        candidates: list[Any] = [user.get("headUrl"), user.get("avatarUrl"), user.get("avatar_url")]
+        head = user.get("userHeadImgInfo")
+        if isinstance(head, dict):
+            candidates.append(head.get("thumbnailImageCdnUrl"))
+            thumb = head.get("thumbnailImage")
+            if isinstance(thumb, dict):
+                urls = thumb.get("cdnUrls")
+                if isinstance(urls, list) and urls and isinstance(urls[0], dict):
+                    candidates.append(urls[0].get("url"))
+        for value in candidates:
+            if isinstance(value, str) and value.startswith(("http://", "https://")):
+                return value
+        return None
+
+    def _save_up_avatar(self, up: dict | None) -> str | None:
+        """保存作者/UP 头像到 member/<uid>/avatar.<ext>（按 uid 跨页面共用；已存在则复用）。"""
+        if not isinstance(up, dict) or up.get("uid") is None:
+            return None
+        uid = up.get("uid")
+        url = self._raw_user_avatar_url()
+        if not url:
+            return find_member_avatar(self.root, uid)
+        return self.save_member_avatar(uid, url, force=False)
 
     # ---- 弹幕 ----
     def load_danmaku(self, video_item: Any):

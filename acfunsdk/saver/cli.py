@@ -39,6 +39,7 @@ def _config(args) -> SaverConfig:
         web_path=getattr(args, "web_path", None),
         include_video=not getattr(args, "no_video", False),
         include_comments=not getattr(args, "no_comments", False),
+        include_comment_avatars=bool(getattr(args, "comment_avatars", False)),
         include_danmaku=not getattr(args, "no_danmaku", False),
         include_scenes=not getattr(args, "no_scenes", False),
         timeout=getattr(args, "timeout", 30.0),
@@ -195,6 +196,21 @@ def _cmd_sync_web(args) -> int:
     return 0 if report.get("ok") else 1
 
 
+def _cmd_backfill_avatars(args) -> int:
+    from .avatars import backfill_comment_avatars
+    acer = None if args.dry_run else _make_acer(args)
+    try:
+        report = backfill_comment_avatars(
+            args.root, acer=acer, dry_run=args.dry_run, limit=args.limit,
+            workers=args.workers, timeout=getattr(args, "timeout", 30.0),
+        )
+        _emit(report, args.json)
+        return 0 if report.get("ok") else 1
+    finally:
+        if acer is not None:
+            acer.close()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m acfunsdk.saver")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -206,6 +222,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ffmpeg", default=None)
     p.add_argument("--no-video", action="store_true")
     p.add_argument("--no-comments", action="store_true")
+    p.add_argument("--comment-avatars", action="store_true", help="保存评论时同时下载评论用户头像（默认不下载）")
     p.add_argument("--no-danmaku", action="store_true")
     p.add_argument("--no-scenes", action="store_true")
     p.add_argument("--force", action="store_true")
@@ -269,6 +286,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--manifest-sha256", default=None)
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=_cmd_sync_web)
+
+    p = sub.add_parser("backfill-avatars", help="为已有资料库回填评论用户头像")
+    p.add_argument("root")
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--limit", type=int, default=None)
+    p.add_argument("--workers", type=int, default=8)
+    p.add_argument("--json", action="store_true")
+    _add_acer_args(p)
+    p.set_defaults(func=_cmd_backfill_avatars)
     return parser
 
 

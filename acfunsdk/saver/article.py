@@ -22,13 +22,24 @@ class ArticleSaver(SaverBase):
         up = {"uid": uid, "name": str(user.get("name") or user.get("userName") or "")}
         if isinstance(user.get("signature"), str):
             up["signature"] = user["signature"]
-        for key, raw_key in (("contribute_count", "contributeCount"), ("following_count", "followingCount"), ("fan_count", "fanCount")):
+        for key, raw_key, value_key in (
+            ("contribute_count", "contributeCount", "contributeCountValue"),
+            ("following_count", "followingCount", "followingCountValue"),
+            ("fan_count", "fanCount", "fanCountValue"),
+        ):
             value = user.get(raw_key)
+            if value is None:
+                value = user.get(value_key)
             if value is not None:
                 try:
                     up[key] = int(value)
                 except (TypeError, ValueError):
-                    pass
+                    value = user.get(value_key)
+                    if value is not None:
+                        try:
+                            up[key] = int(value)
+                        except (TypeError, ValueError):
+                            pass
         return up
 
     def _texts(self) -> list[str]:
@@ -79,7 +90,7 @@ class ArticleSaver(SaverBase):
         html, text, images = self.save_content(self._texts(), force=force)
         up = self._up()
         if up:
-            self.add_member(up.get("uid"), up.get("name", ""), None)
+            self.add_member(up.get("uid"), up.get("name", ""), self._save_up_avatar(up))
         detail = {
             "schema": library.SCHEMA,
             "type": self.rtype,

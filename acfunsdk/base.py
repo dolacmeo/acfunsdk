@@ -16,6 +16,7 @@ from .page.message import MyMessage
 from .page.moment import MyMoment
 from .page import AcFun
 from .page.utils import B64s
+from .app import AcApp
 from .source import AcSource
 from .exceptions import need_login, WabbyWabbo, AcExploded
 
@@ -54,6 +55,7 @@ class Acer:
     contribute: Optional[MyContribute]
     danmaku: Optional[MyDanmaku]
     bananamall: Optional[BananaMall]
+    app: AcApp
 
     def __init__(self, /, *, timeout=10, follow_redirects=True, proxy=None,
                  trust_env=True, retries=0, cookie_dir=None, auto_signin=False,
@@ -88,6 +90,7 @@ class Acer:
         self.contribute = None
         self.danmaku = None
         self.bananamall = None
+        self.app = AcApp(self)
         if "loading" in kwargs:
             self.loading(kwargs['loading'])
         elif "username" in kwargs and "password" in kwargs:
@@ -132,6 +135,7 @@ class Acer:
         self.contribute = None
         self.danmaku = None
         self.bananamall = None
+        self.app = AcApp(self)
         self.acfun = AcFun(self)
         return self
 
@@ -409,6 +413,7 @@ class Acer:
         self.contribute = None
         self.danmaku = None
         self.bananamall = None
+        self.app = AcApp(self)
         self.acfun = AcFun(self)
 
     @need_login

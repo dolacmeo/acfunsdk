@@ -108,6 +108,11 @@ class AsyncAcer:
         """返回基于同步 Acer 的 AcFun 入口（惰性构建）。"""
         return self._build_sync_acer().acfun
 
+    @property
+    def app(self):
+        """返回基于同步 Acer 的 App 接口入口（惰性构建，方法为同步调用）。"""
+        return self._build_sync_acer().app
+
     async def get(self, url_str, title=None):
         """异步解析 AcFun URL：详情页直接异步抓取，其余转交同步 Acer.get。"""
         await self._ensure_init()

@@ -37,6 +37,7 @@
 - [acfunsdk.page.extra — 辅助类](#acfunsdkpageextra--辅助类)
 - [acfunsdk.page.message — 消息](#acfunsdkpagemessage--消息)
 - [acfunsdk.page.acer — 账号模块](#acfunsdkpageacer--账号模块)
+- [App 接口：AcApp（`acer.app`）](#app-接口acappacerapp)
 - [acfunsdk.ws — WebSocket](#acfunsdkws--websocket)
 - [acfunsdk.exceptions — 异常](#acfunsdkexceptions--异常)
 
@@ -1160,6 +1161,53 @@ BananaMall(acer)
 | `my_items(page: int = 1, size: int = 30)` | `dict` | 我的商品；`result != 0` 抛 `WabbyWabbo` |
 | `set_item(pid: int, on_off: bool = True)` | `bool` | 上架/下架商品；返回 `result == 0` |
 | `my_orders()` | 不返回 | 当前直接抛 `PermissionError('接口未知：缺少足够样本获取翻页接口请求')` |
+
+## App 接口：AcApp（`acer.app`）
+
+`acfunsdk.app.AcApp`，通过 `acer.app` 访问；首期只封装**匿名只读 P0/P1** 接口，方法返回 App 接口原始 JSON（`dict`/`list`）。请求自动附带 `https://api-new.app.acfun.cn` 公共 query 与 App headers；HTTP 非 200 抛 `AcExploded`，`result != 0` 抛 `WabbyWabbo`。登录态、写操作、推送、钱包/充值等见 `docs/plans/20261230-app-feature-catalog.md`。
+
+```python
+from acfunsdk import Acer
+
+with Acer() as acer:
+    print(acer.app.nav_bar())
+    print(acer.app.selection_feed(count=10))
+    print(acer.app.douga_info(4741185))
+    print(acer.app.new_danmaku_list(4741185))
+    print(acer.app.search_video('猫'))
+```
+
+**P0（已验证匿名只读）**
+
+| 方法 | 接口 |
+| --- | --- |
+| `nav_bar()` | `GET /rest/app/configuration/navigationBar` |
+| `search_recommend()` | `GET /rest/app/search/recommend` |
+| `selection(mkey=None)` | `GET /rest/app/selection` |
+| `selection_feed(pcursor='', count=10, ext_params=None, mkey=None)` | `POST /rest/app/selection/feed` |
+| `discovery_tags(pcursor='', resource_count_per_tag=3)` | `POST /rest/app/discovery/feed/tags` |
+| `douga_info(douga_id, mkey=None, video_id=None)` | `GET /rest/app/douga/info` |
+| `search_video(keyword, request_id=None, sort_type=1, channel_id=None, pcursor='', mkey=None, arubamu_id=None)` | `GET /rest/app/search/video` |
+| `new_danmaku_list(resource_id, resource_type=2, enable_advanced=True, pcursor='', count=20, sort_type=1, asc=False)` | `POST /rest/app/new-danmaku/list` |
+
+**P1（匿名只读）**
+
+| 分类 | 方法 |
+| --- | --- |
+| 首页/发现 | `discovery_resources`、`tag_feed`、`feed_profile`、`feed_hot_bangumi`、`feed_related_general`、`feed_square`、`tag_recommend`、`tag_categories`、`tag_resources`、`operations` |
+| 频道/文章 | `channel_all`、`channel_second_level`、`channel_resources`、`article_channel_home`、`article_channel_search`、`article_channel_reco`、`article_info` |
+| 视频/播放 | `play_m3u8_v2`、`play_mp4` |
+| 弹幕 | `new_danmaku_poll`、`new_danmaku_poll_by_position`、`new_danmaku_preload` |
+| 番剧 | `new_bangumi_detail`、`new_bangumi_list`、`new_bangumi_index`、`new_bangumi_item_list`、`new_bangumi_schedule` |
+| 用户/排行 | `user_info`、`rank_condition`、`rank_channel`、`rank_hot`、`rank_banana`、`rank_young_star` |
+| 搜索 | `search_complex`、`search_user`、`search_article`、`search_bgm`、`search_album`、`search_tag`、`search_suggest`、`search_recommend_resource` |
+| 直播观看 | `live_info`、`live_tab_list`、`live_channel`、`live_schedule_list` |
+
+其他：
+
+- `raw(method, path, params=None, data=None, check=True)`：直接调用尚未封装的 App 接口，`path` 必须以 `/` 开头。
+- `AsyncAcer.app`：返回同步 facade 的 `AcApp`（方法为同步调用）。
+- 评论列表 `comment/list` 暂未封装：匿名请求返回 `result=105001`，待解决签名/登录态后再补；Web 端评论仍用 `AcComment`。
 
 ---
 

@@ -49,6 +49,7 @@ acfunsdk 是 **非官方的 [AcFun弹幕视频网][acfun.cn]** Python 库，用�
   - [评论](#评论)
   - [弹幕](#弹幕)
   - [搜索、排行、频道与首页](#搜索排行频道与首页)
+  - [App 接口（`acer.app`）](#app-接口acerapp)
   - [消息](#消息)
   - [账号中心](#账号中心)
 - [登录与 Cookie](#登录与-cookie)
@@ -349,6 +350,19 @@ print(channel.videos(page=1, obj=True))
 index = acer.acfun.AcIndex()
 douga = index.get("douga")
 ```
+
+### App 接口（`acer.app`）
+
+```python
+# 首期：匿名只读 P0/P1；方法返回 App 接口原始 JSON
+print(acer.app.nav_bar())
+print(acer.app.selection_feed(count=10))
+print(acer.app.douga_info(4741185))
+print(acer.app.new_danmaku_list(4741185))
+print(acer.app.search_video('猫'))
+```
+
+`acer.app` 自动附带 `api-new.app.acfun.cn` 的公共 query/headers；完整方法见 [docs/api.md](docs/api.md#app-接口acappacerapp)。登录态、写操作、推送、钱包与充值等能力见 `docs/plans/20261230-app-feature-catalog.md`，首期不包含。
 
 ### 消息
 
@@ -657,7 +671,7 @@ acfunsdk/
 │   ├── doodle.py      # 涂鸦单页 AcDoodle
 │   ├── extra.py       # AcLink / AcImage / AcHelp / AcReport 等辅助
 │   └── utils.py       # 页面解析、B64s、工具函数
-├── app/               # 移动端 App 相关接口（不打包进 wheel）
+├── app/               # AcFun App 接口（client.py：匿名只读 P0/P1，随 wheel 发布）
 tests/                 # 离线 / 访客 / 登录 / 异步 / 地址探测测试
 examples/              # 示例脚本
 docs/                  # 使用、API 与开发文档
@@ -667,6 +681,7 @@ docs/                  # 使用、API 与开发文档
 
 - **同步实现**：`Acer` 及页面对象本身是同步对象（构造与方法调用会同步发起 HTTP 请求）；`get_async()` 通过 `asyncio.to_thread()` 执行同步 `get()`，不阻塞事件循环。需要真异步 HTTP 时使用 `AsyncAcer`（`httpx.AsyncClient`，内容页真异步，其余回退线程池；目前仅支持访客初始化，不支持登录/Cookie）。
 - **不支持上传/发帖/发视频**：未提供上传视频、投稿、发文章/动态等创作类写操作（`post_article()` / `post_video()` 仅为占位）；仅包含部分账号交互接口（如签到、点赞、投蕉、收藏、关注、评论、弹幕等），请谨慎使用并遵守 AcFun 用户协议。
+- **App 接口范围**：`acer.app` 目前仅覆盖匿名只读 P0/P1（导航、精选/发现、视频详情、弹幕列表、搜索、排行、番剧/文章信息等）；登录态、写操作、推送、钱包/充值、`comment/list` 等尚未实现，规划与凭证分析见 `docs/plans/20261230-app-feature-catalog.md`。
 - **依赖页面内嵌 JSON**：内容解析依赖页面内嵌的 JSON（如 `__INITIAL_STATE__`、`__schema__` 等）及接口返回结构，站点改版或接口调整可能导致解析失败（通常抛出 `WabbyWabbo` 或返回 `None`）。
 - **登录态测试需要 Cookie**：涉及登录态的测试需设置 `ACFUNSDK_TEST_LOADING` 并提供对应的 `<用户名>.cookies` 文件（可用 `ACFUNSDK_TEST_COOKIE_DIR` 指定目录）；未配置或 Cookie 过期时相关用例会被跳过。
 - **账号模块需登录**：`acer.message`、`acer.fansclub`、`acer.moment`、`acer.follow`、`acer.favourite`、`acer.album`、`acer.contribute`、`acer.danmaku`、`acer.bananamall` 仅在登录后初始化，访客状态下为 `None`；`BananaMall.my_orders()` 当前会抛出 `PermissionError`（接口未知）。

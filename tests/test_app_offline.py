@@ -1,0 +1,180 @@
+# coding=utf-8
+"""Offline tests for the AcFun App read-only client."""
+from __future__ import annotations
+
+from urllib.parse import parse_qs
+
+import httpx
+import pytest
+
+from acfunsdk import Acer
+from acfunsdk.app import AcApp
+from acfunsdk.exceptions import AcExploded, WabbyWabbo
+
+
+def make_acer(handler=None, **config):
+    calls = []
+
+    def default_handler(request):
+        calls.append(request)
+        return httpx.Response(200, json={'result': 0, 'ok': True})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler or default_handler), trust_env=False)
+    acer = Acer._from_parts(client, did='did-test', config=config)
+    return acer, calls
+
+
+def form_body(request):
+    return {k: v[-1] for k, v in parse_qs(request.content.decode('utf-8')).items()}
+
+
+def test_app_entry_and_common_headers():
+    acer, calls = make_acer()
+    try:
+        assert isinstance(acer.app, AcApp)
+        assert acer.app.base_url == 'https://api-new.app.acfun.cn'
+        payload = acer.app.nav_bar()
+        assert payload == {'result': 0, 'ok': True}
+        req = calls[0]
+        assert req.method == 'GET'
+        assert str(req.url).startswith('https://api-new.app.acfun.cn/rest/app/configuration/navigationBar?')
+        assert req.url.params['product'] == 'ACFUN_APP'
+        assert req.url.params['app_version'] == '7.11.0.1334'
+        assert req.url.params['sys_name'] == 'android'
+        assert req.headers['User-Agent'].startswith('acvideo core/7.11.0.1334(')
+        assert req.headers['udid'] == 'did-test'
+        assert req.headers['appVersion'] == '7.11.0.1334'
+        assert req.headers['acPlatform'] == 'ANDROID_PHONE'
+        assert 'access_token' not in req.headers
+    finally:
+        acer.close()
+
+
+def test_app_p0_get_and_form_requests():
+    acer, calls = make_acer()
+    try:
+        acer.app.search_recommend()
+        acer.app.selection(mkey='mk')
+        acer.app.selection_feed(pcursor='p1', count=5, ext_params='ext')
+        acer.app.discovery_tags(pcursor='', resource_count_per_tag=4)
+        acer.app.douga_info(4741185, video_id=6430725)
+        acer.app.search_video('猫', request_id='rid', sort_type=2, pcursor='p2')
+        acer.app.new_danmaku_list(4741185, resource_type=2, count=20, asc=True)
+    finally:
+        acer.close()
+
+    assert calls[0].method == 'GET'
+    assert calls[0].url.path == '/rest/app/search/recommend'
+    assert calls[1].url.params['mkey'] == 'mk'
+    assert calls[2].method == 'POST'
+    assert calls[2].url.path == '/rest/app/selection/feed'
+    assert calls[2].headers['Content-Type'].startswith('application/x-www-form-urlencoded')
+    body = form_body(calls[2])
+    assert body['pcursor'] == 'p1'
+    assert body['count'] == '5'
+    assert body['extParams'] == 'ext'
+    assert 'mkey' not in body
+    body = form_body(calls[3])
+    assert body['resourceCountPerTag'] == '4'
+    assert calls[4].url.path == '/rest/app/douga/info'
+    assert calls[4].url.params['dougaId'] == '4741185'
+    assert calls[4].url.params['videoId'] == '6430725'
+    assert 'mkey' not in calls[4].url.params
+    assert calls[5].url.params['keyword'] == '猫'
+    assert calls[5].url.params['requestId'] == 'rid'
+    assert calls[5].url.params['pCursor'] == 'p2'
+    assert calls[5].url.params['sortType'] == '2'
+    assert 'channelId' not in calls[5].url.params
+    body = form_body(calls[6])
+    assert body['resourceId'] == '4741185'
+    assert body['enableAdvanced'] == 'true'
+    assert body['asc'] == 'true'
+    assert body['sortType'] == '1'
+
+
+def test_app_p1_requests():
+    acer, calls = make_acer()
+    try:
+        acer.app.channel_all()
+        acer.app.channel_second_level(1)
+        acer.app.channel_resources(1, sort_field='new', pcursor='')
+        acer.app.play_m3u8_v2(6430725, 4741185, 2)
+        acer.app.play_mp4(6430725, 4741185, 2)
+        acer.app.new_bangumi_index(entries=[1, 2], page_size=10, page_no=2)
+        acer.app.new_bangumi_list(page_no=2, page_size=10, week_day=3)
+        acer.app.rank_young_star('WEEK')
+        acer.app.live_info(123)
+        acer.app.live_channel(count=5, pcursor='', filters='hot')
+        acer.app.tag_resources(9, pcursor='p', sort='new')
+        acer.app.article_info('ac37416587')
+        acer.app.user_info(42)
+    finally:
+        acer.close()
+
+    assert calls[0].method == 'POST' and calls[0].url.path == '/rest/app/channel/allChannels'
+    assert form_body(calls[1])['channelId'] == '1'
+    assert calls[2].url.path == '/rest/app/channel/secondLevel/resourceList'
+    assert calls[3].url.path == '/rest/app/play/playInfo/m3u8V2'
+    assert calls[3].url.params['videoId'] == '6430725'
+    assert calls[4].url.params['resourceId'] == '4741185'
+    assert calls[5].url.params.get_list('entries') == ['1', '2']
+    assert form_body(calls[6])['weekDay'] == '3'
+    assert calls[7].url.path == '/rest/app/rank/youngStar'
+    assert form_body(calls[7])['rankPeriod'] == 'WEEK'
+    assert calls[8].method == 'POST' and calls[8].url.params['authorId'] == '123'
+    assert calls[9].url.path == '/rest/app/live/channel'
+    assert calls[9].url.params['filters'] == 'hot'
+    assert calls[10].url.params['tagId'] == '9'
+    assert calls[11].url.params['articleId'] == 'ac37416587'
+    assert calls[12].url.params['userId'] == '42'
+
+
+def test_app_logged_in_headers():
+    acer, calls = make_acer()
+    acer.is_logined = True
+    acer.data = {'userId': 42, 'userName': 'u'}
+    acer.tokens = {'api_at': 'at-token'}
+    try:
+        acer.app.nav_bar()
+    finally:
+        acer.close()
+    assert calls[0].headers['uid'] == '42'
+    assert calls[0].headers['access_token'] == 'at-token'
+
+
+def test_app_error_handling():
+    def handler(request):
+        if request.url.path.endswith('/douga/info'):
+            return httpx.Response(200, json={'result': 105001, 'error_msg': 'bad'})
+        if request.url.path.endswith('/search/recommend'):
+            return httpx.Response(200, text='not-json')
+        return httpx.Response(502, text='bad gateway')
+
+    acer, _ = make_acer(handler)
+    try:
+        with pytest.raises(WabbyWabbo, match='105001'):
+            acer.app.douga_info(1)
+        with pytest.raises(WabbyWabbo, match='不是 JSON'):
+            acer.app.search_recommend()
+        with pytest.raises(AcExploded):
+            acer.app.nav_bar()
+    finally:
+        acer.close()
+
+
+def test_app_raw_helper_validates_path():
+    acer, calls = make_acer()
+    try:
+        acer.app.raw('GET', '/rest/app/custom', params={'a': 1})
+        assert calls[0].url.path == '/rest/app/custom'
+        assert calls[0].url.params['a'] == '1'
+        with pytest.raises(ValueError):
+            acer.app.raw('GET', 'rest/app/custom')
+    finally:
+        acer.close()
+
+
+def test_app_module_export():
+    import acfunsdk.app as app_module
+    assert app_module.AcApp is AcApp
+    assert app_module.APP_VERSION == '7.11.0.1334'

@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "type": "live",
+  "id": "12345",
+  "saved_at": 1790000000,
+  "title": "示例直播",
+  "url": "https://www.acfun.cn/live/12345",
+  "status": "ok",
+  "raw": "live/12345/data/raw.json",
+  "comments": null,
+  "up": {
+    "uid": 12345,
+    "name": "主播"
+  },
+  "cover": "live/12345/cover.jpg",
+  "members": {
+    "12345": {
+      "name": "主播",
+      "avatar": "member/12345/avatar.jpg"
+    }
+  },
+  "live": {
+    "uid": 12345,
+    "name": "主播",
+    "avatar": "member/12345/avatar.jpg",
+    "sessions": []
+  }
+}

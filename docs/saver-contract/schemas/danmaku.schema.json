@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Saver danmaku",
+  "type": "object",
+  "required": [
+    "schema",
+    "type",
+    "id",
+    "part",
+    "items"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "type": {
+      "enum": [
+        "video",
+        "bangumi",
+        "article",
+        "moment",
+        "live",
+        "member"
+      ]
+    },
+    "id": {
+      "type": "string"
+    },
+    "part": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "time_ms",
+          "mode",
+          "color",
+          "size",
+          "text"
+        ],
+        "properties": {
+          "time_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "mode": {
+            "type": "integer"
+          },
+          "color": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              0,
+              1
+            ],
+            "default": 0,
+            "description": "0=普通弹幕，1=高级弹幕"
+          },
+          "advanced": {
+            "type": "object",
+            "description": "高级弹幕扩展数据（danmakuType=1 且 advancedDanmakuExtData 可解析为对象时保留）"
+          }
+        }
+      }
+    }
+  }
+}

@@ -77,9 +77,9 @@ Acer(*, timeout=10, follow_redirects=True, proxy=None, trust_env=True,
 | `cookie_dir` | `None` | Cookie 保存/读取目录，`None` 时使用当前工作目录 |
 | `auto_signin` | `False` | 登录后是否自动调用 `signin()` |
 
-`**kwargs` 可选：`loading`（Cookie 用户名）、`username` + `password`（直接登录）、`header`（自定义请求头，默认 `AcSource.header`）、`acsaver_path`（`acsaver` 保存目录）。同时提供 `loading` 与 `username`/`password` 时优先 `loading`。
+`**kwargs` 可选：`loading`（Cookie 用户名）、`username` + `password`（直接登录）、`header`（自定义请求头，默认 `AcSource.header`）、`saver_path`（保存目录，懒加载；`acsaver_path` 为兼容别名，两者指向不同目录时抛 `ValueError`）、`saver_config`（`SaverConfig` 或 dict）。同时提供 `loading` 与 `username`/`password` 时优先 `loading`。
 
-构造过程：建立 `httpx.Client` → 若传入 `loading` 则恢复 Cookie，若传入 `username`+`password` 则登录，否则按访客初始化（请求 app 页获取 `did` 并申请访客 token）→ 创建 `self.acfun = AcFun(self)` → 若已安装 `acsaver>=0.1.3` 且 `acsaver_path` 为存在的目录，则创建 `self.acsaver`。
+构造过程：建立 `httpx.Client` → 若传入 `loading` 则恢复 Cookie，若传入 `username`+`password` 则登录，否则按访客初始化（请求 app 页获取 `did` 并申请访客 token）→ 创建 `self.acfun = AcFun(self)`。构造阶段不导入 saver、不做文件 I/O；首次访问 `acer.saver`（或页面对象 `save_all()`）时才创建保存目录、检测旧布局并懒加载 `AcSaver`。
 
 **实例属性**
 
@@ -106,7 +106,8 @@ Acer(*, timeout=10, follow_redirects=True, proxy=None, trust_env=True,
 | `contribute` | `MyContribute \| None` | 稿件中心（登录后创建） |
 | `danmaku` | `MyDanmaku \| None` | 弹幕管理（登录后创建） |
 | `bananamall` | `BananaMall \| None` | 香蕉商城（登录后创建） |
-| `acsaver` | `AcSaver`（可选） | 仅在安装 `acsaver>=0.1.3` 且 `acsaver_path` 有效时存在 |
+| `saver` | `AcSaver \| None`（property） | 配置了 `saver_path`/`acsaver_path` 时懒加载；未配置返回 `None` |
+| `acsaver` | `AcSaver \| None`（property） | `saver` 的兼容别名 |
 | `BASE_PATH` | `str`（类属性） | 模块导入时的 `os.getcwd()`（历史遗留） |
 
 **方法**
@@ -276,7 +277,7 @@ AcDetail(acer, rtype: str | int, rid: str | int, data: dict | None = None)
 | `parse_page_text(objname: str, text: str)` | `classmethod -> dict` | 按 `objname` 从页面文本提取内嵌 JSON；番剧返回 `{'data': ..., 'list': ...}`；解析失败抛 `WabbyWabbo` |
 | `loading()` | `None` | 请求 `referer` 页面并解析；非 2xx 时置 `is_404=True` 并返回 `False`；成功后填充 `page_text`/`page_obj`/`pagelets`/`raw_data`，绑定方法并调用 `loading_more()` |
 | `loading_more()` | `None` | 子类扩展钩子（基类为空） |
-| `save_all()` | 保存结果 | 调用 `acsaver` 保存当前资源；未配置时抛 `ImportError` |
+| `save_all(force=False)` | `SaveResult` | 调用内置 saver 保存当前资源；未配置保存目录时抛 `RuntimeError`，部分失败抛 `SavePartialError` |
 | `report(crime: str, proof: str, description: str)` | `bool` | `@not_404`；转调 `AcReport.submit(...)` |
 
 **按子类动态绑定的方法/属性**（`_bind_funcs()`，在成功加载或传入 `data` 后绑定；404 对象未绑定）：
@@ -568,7 +569,7 @@ AcLiveUp(acer, uid: int | str, data: dict | None = None)
 ```
 
 - `data` 为 `None` 时调用 `loading()`（请求直播信息接口）；否则直接把 `data` 作为 `raw_data`（不再请求直播信息接口）。`AcUp` 是惰性 property：首次访问 `live.AcUp` 或 `live.up()` 时才创建 `acer.acfun.AcUp(uid)` 并同步 `is_404`。
-- 若 `acer` 配置了 `acsaver`，会创建 `_saver`。
+- 保存器在调用 `save_all()` 时按 `acer.saver` 实时解析，不再在构造时缓存。
 
 | 成员 | 类型/签名 | 说明 |
 | --- | --- | --- |
@@ -580,7 +581,7 @@ AcLiveUp(acer, uid: int | str, data: dict | None = None)
 | `username` | `str`（property） | `raw_data['user']['name']` |
 | `up()` | `AcUp` | 返回 `self.AcUp`（惰性创建，与 `live.AcUp` 为同一对象） |
 | `loading()` | `None` | 请求 `live_info`；`past_time > -1` 时创建 `LiveItem`；登录态下额外拉取 `report_data`（主播/观众举报码表） |
-| `save_all()` | 保存结果 | 调用 `acsaver`；未配置抛 `ImportError` |
+| `save_all(force=False)` | `SaveResult` | 调用内置 `LiveSaver`；未配置保存目录时抛 `RuntimeError` |
 | `past_time` | `int`（property） | 距开播的毫秒数；`createTime` 缺失返回 `-1` |
 | `contents(obj: bool = False)` | `dict \| list[AcVideo]` | 主播投稿；`obj=False` 返回原始 JSON，`obj=True` 返回 `contributeList.feed` 中的 `AcVideo` 列表 |
 | `my_balance()` | `dict` | `{'acb': ..., 'banana': ...}` 余额 |
@@ -1227,6 +1228,32 @@ with Acer() as acer:
 - 钱包查询接口已封装，但当前未带 App `sign` 时同样返回 `result=105001`，待后续补充签名能力。
 
 ---
+
+## acfunsdk.saver — 保存、资料库与本地浏览
+
+`acfunsdk.saver` 为懒加载子包：`import acfunsdk` 不导入它；首次访问 `acer.saver`（或 `save_all()`）时加载。
+
+```python
+from acfunsdk import Acer
+from acfunsdk.saver import AcSaver, SaverConfig, SaveResult
+
+acer = Acer(saver_path=r"D:/acfun-save", saver_config=SaverConfig(quality="1080P"))
+video = acer.get("https://www.acfun.cn/v/ac4741185")
+result = video.save_all(force=False)   # SaveResult
+acer.saver.serve(port=666, background=True)
+acer.saver.sync_web()                  # 按 manifest 下载/校验 acsaver-ui 前端
+acer.saver.rebuild_index()
+acer.saver.verify()
+acer.close()
+```
+
+- `Acer(saver_path=..., saver_config=...)`：`saver_path`/`acsaver_path` 指向不同目录抛 `ValueError`；构造时不导入 saver、不做 I/O；首次访问 `acer.saver` 时创建目录、拒绝旧布局并懒加载。`acer.saver`/`acer.acsaver` 未配置时为 `None`。
+- 页面对象：`AcVideo`/`AcBangumi`/`AcArticle`/`AcMoment`/`AcLiveUp` 提供 `save_all(force=False)`；`AcUp` 提供 `save_all(include_contributions=True, force=False)`。未配置抛 `RuntimeError`，部分分P失败抛 `SavePartialError`（含 `.result`）。
+- `AcSaver`：`get(url)`、`resource(rtype, rid)`、`get_saver(obj)`、`serve(port=666, *, background=False)`、`shutdown()`、`close()`、`sync_web(manifest_url=None, manifest_sha256=None)`、`rebuild_index()`、`verify()`。`get_saver` 对不支持的 album/doodle 返回 `None`。
+- `SaverConfig`：`quality`、`ffmpeg`、`web_path`、`web_manifest_url`、`web_manifest_sha256`、`include_video`、`include_comments`、`include_danmaku`、`include_scenes`、`timeout`、`retries`。
+- 异常：`SaverError` 基类；`SaverConfigError`、`FfmpegNotFoundError`、`DownloadError`、`SavePartialError`、`WebAssetsError`。
+- 数据契约、JSON Schema 与 fixture 见 `docs/saver-data-contract.md`、`docs/saver-contract/schemas/`、`tests/fixtures/saver_contract/`。
+- CLI：`python -m acfunsdk.saver download|serve|migrate|record-live|log-danmaku|rebuild-index|verify|sync-web`。
 
 ## acfunsdk.ws — WebSocket
 

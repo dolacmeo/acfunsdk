@@ -75,7 +75,7 @@ acfunsdk 是 **非官方的 [AcFun弹幕视频网][acfun.cn]** Python 库，用�
 - **按 URL 自动识别内容**：`acer.get(url)` 支持视频、文章、合辑、番剧、UP 主、动态、直播、分享链接、涂鸦单页，以及首页、频道、排行、番剧列表等页面。
 - **内容对象与工厂**：`acer.acfun.AcVideo(...)`、`AcSearch(...)`、`AcComment(...)`、`AcDanmaku(...)`、`AcLiveUp(...)`、`AcIndex()` 等可直接构造。
 - **账号能力**：登录/Cookie 管理、每日签到、评论、弹幕、点赞、投蕉、收藏、关注、消息、投稿中心、弹幕管理、香蕉商城等（部分写操作需登录）。
-- **可选扩展**：安装 `acsaver>=0.1.3` 并设置 `acsaver_path` 后，内容/直播页面对象可调用 `save_all()` 保存内容。
+- **内容保存（内置 saver）**：设置 `Acer(saver_path=...)` 后，视频/番剧/文章/动态/直播/成员页面对象可调用 `save_all()` 保存为版本化 JSON + 媒体；配套本地只读浏览服务与 `python -m acfunsdk.saver` CLI。
 - **离线测试与 CI**：核心解析与路由有基于 `httpx.MockTransport` 的离线测试，GitHub Actions 运行 ruff、mypy、Python 3.10–3.14 离线测试与构建检查。
 
 ## 安装
@@ -466,7 +466,27 @@ acer.logout()
 acer = Acer(timeout=15, follow_redirects=True, proxy=None, trust_env=True, retries=1, interval=0.5)
 ```
 
-此外 `**kwargs` 还支持：`loading`（Cookie 用户名）、`username` + `password`（登录）、`header`（自定义请求头，默认 `AcSource.header`）、`acsaver_path`（`acsaver` 保存目录，需安装 `acsaver>=0.1.3`）。
+此外 `**kwargs` 还支持：`loading`（Cookie 用户名）、`username` + `password`（登录）、`header`（自定义请求头，默认 `AcSource.header`）、`saver_path`（保存目录，懒加载；`acsaver_path` 为兼容别名）、`saver_config`（`SaverConfig` 或 dict）。
+
+## 保存与本地浏览
+
+```python
+from acfunsdk import Acer
+
+acer = Acer(saver_path=r"D:/acfun-save")
+saver = acer.saver                    # 首次访问时创建目录并懒加载
+video = acer.get("https://www.acfun.cn/v/ac4741185")
+result = video.save_all()             # SaveResult；失败分P抛 SavePartialError
+handle = saver.serve(port=666, background=True)
+print(handle.url)                     # 需要 <save_root>/web 或 SaverConfig(web_path=...)
+handle.shutdown()
+acer.close()
+```
+
+- 数据契约：`docs/saver-data-contract.md`（`schema: 1`）；资料库位于 `<save_root>/data/`，媒体位于 `<save_root>/<type>/<id>/`。
+- 本地只读服务：`/data/*` JSON、`/media/<path>` 媒体（支持 Range）、SPA 回退；只监听 `127.0.0.1`。
+- CLI：`python -m acfunsdk.saver download <url> --root <dir>`、`serve <root> --web-path <dist>`、`migrate <old> <new>`、`record-live`、`log-danmaku`、`rebuild-index`、`verify`、`sync-web`、`backfill-avatars`、`backfill-danmaku`（按 `parts[].id` 重拉弹幕并保留 `type`/`advanced`，0 条保留原文件、幂等、支持 `--dry-run/--limit/--json`）。
+- 前端：独立项目 `acsaver-ui`（Vite + Vue 3 + TS）；旧 `acsaver` 仓库不再改造。
 
 ## 异步
 
@@ -700,7 +720,8 @@ docs/                  # 使用、API 与开发文档
 ## 相关组件
 
 - [x] [`acfunsdk-ws`](https://github.com/dolaCmeo/acfunsdk-ws) 已合并进 `acfunsdk`（0.10.0），旧包仅保留过渡兼容层
-- [x] [`acsaver`](https://github.com/dolaCmeo/acsaver) 为 `acfunsdk` 提供内容保存下载功能（安装 `acsaver>=0.1.3` 并在 `Acer` 中设置 `acsaver_path` 后，可通过 `acer.acsaver` 与内容/直播页面对象 `save_all()` 使用）
+- [x] `acfunsdk.saver` 内置内容保存/下载/本地浏览（`Acer(saver_path=...)` + `save_all()`；CLI `python -m acfunsdk.saver`）
+- [x] [`acsaver-ui`](https://github.com/dolaCmeo/acsaver-ui) 独立前端项目（新建仓库）；旧 [`acsaver`](https://github.com/dolaCmeo/acsaver) 仓库保留为旧版参考，不再改造
 - [ ] [`acfunsdk-cli`](https://github.com/dolaCmeo/acfunsdk-cli) 为 `acfunsdk` 提供命令行支持，TUI
 
 ## 依赖库

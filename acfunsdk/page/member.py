@@ -189,3 +189,14 @@ class AcUp:
             self.referer, self.resource_type, self.uid,
             self.uid,
             crime, proof, description)
+
+    def save_all(self, include_contributions: bool = True, force: bool = False):
+        """保存 UP 主资料/头像/首屏投稿快照；未配置保存目录时抛 RuntimeError。"""
+        saver = getattr(self.acer, 'saver', None)
+        if saver is None:
+            raise RuntimeError("未配置保存目录：请在 Acer(saver_path=...) 中设置 saver_path 后重试")
+        job = saver.get_saver(self)
+        if job is None:
+            from ..saver.errors import SaverError
+            raise SaverError(f"不支持保存的资源类型: {self.__class__.__name__}")
+        return job.save_all(include_contributions=include_contributions, force=force)

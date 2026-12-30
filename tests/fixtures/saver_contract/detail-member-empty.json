@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "type": "member",
+  "id": "39088",
+  "saved_at": 1790000000,
+  "title": "UP主",
+  "url": "https://www.acfun.cn/member/39088",
+  "status": "ok",
+  "raw": "member/39088/data/raw.json",
+  "comments": null,
+  "up": {
+    "uid": 39088,
+    "name": "UP主"
+  },
+  "cover": null,
+  "members": {
+    "39088": {
+      "name": "UP主",
+      "avatar": "member/39088/avatar.jpg"
+    }
+  },
+  "member": {
+    "uid": 39088,
+    "name": "UP主",
+    "avatar": null,
+    "signature": "签名",
+    "profile": {
+      "video_count": 0,
+      "article_count": 0
+    }
+  },
+  "contributions": {
+    "video": [],
+    "article": [],
+    "album": [],
+    "complete": false
+  }
+}

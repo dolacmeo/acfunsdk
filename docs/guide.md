@@ -48,7 +48,7 @@ uv run python examples/acer_demo.py
 | `packaging` | `>=26.4` |
 | `brotli` | `>=1.2.1` |
 
-可选扩展：安装 `acsaver>=0.1.3` 并在 `Acer` 中传入 `acsaver_path`，页面对象即可调用 `save_all()` 保存内容。
+内置保存：在 `Acer` 中传入 `saver_path`（或兼容别名 `acsaver_path`），页面对象即可调用 `save_all()` 保存为版本化 JSON + 媒体；视频下载/直播录制需要系统 `ffmpeg`；`Pillow` 为可选 extra（`acfunsdk[saver]`，当前非必需）。
 
 > **Windows 控制台提示**：系统控制台默认 GBK 时，直接 `print` 含 emoji 的标题可能抛 `UnicodeEncodeError`。可在脚本开头执行 `import sys; sys.stdout.reconfigure(encoding='utf-8', errors='replace')`。
 
@@ -122,7 +122,8 @@ Acer(
 | `loading` | Cookie 用户名，实例化时等价于调用 `loading(...)` |
 | `username` + `password` | 实例化时直接登录，等价于调用 `login(...)` |
 | `header` | 自定义请求头，默认 `AcSource.header` |
-| `acsaver_path` | `acsaver` 保存目录（需安装 `acsaver>=0.1.3` 且目录已存在） |
+| `saver_path` | 保存目录（首次访问 `acer.saver` 时创建；懒加载）；`acsaver_path` 为兼容别名 |
+| `saver_config` | `SaverConfig` 或 dict（quality/ffmpeg/web_path/web_manifest_url/…） |
 
 ### 3.2 访客初始化
 
@@ -873,6 +874,20 @@ with Acer(loading="your_username") as acer:
 
 ---
 
+### 5.22 保存与本地浏览
+
+```python
+acer = Acer(saver_path=r"D:/acfun-save")
+video = acer.get("https://www.acfun.cn/v/ac4741185")
+result = video.save_all()
+acer.saver.serve(port=666, background=True)
+```
+
+- 未配置保存目录时 `save_all()` 抛 `RuntimeError`；部分分 P 失败抛 `SavePartialError`（`result.status == "partial"`）。
+- 前端构建产物缺失时 `serve()` 抛 `WebAssetsError`；可先 `acer.saver.sync_web()`，或用 `SaverConfig(web_path=本地dist目录)`。
+- 旧 `acsaver` 保存库用 `python -m acfunsdk.saver migrate <old_root> <new_root> [--dry-run]` 迁移；旧仓库本身不再改造。
+- 数据契约见 `docs/saver-data-contract.md`。
+
 ## 6. 异步调用
 
 ### 6.1 Acer.get_async / AcFun.get_async
@@ -983,7 +998,7 @@ except WabbyWabbo as e:
 
 - 内容页（视频/文章/合辑/番剧/动态等）加载时若 HTTP 状态码非 2xx，不会抛异常，而是把 `is_404` 置为 `True` 并提前返回；此时 `title` 等属性返回 404 提示文案，`comment()`、`video()` 等动态绑定的方法尚未绑定（直接访问会 `AttributeError`）。
 - `@not_404` 装饰的成员（如 `video_list`、`up_uid`、`up_name`、`up()`、`video()`、`recommends()`、`album.list()`、`bangumi.season()`、`AcDetail.comment()` 等）在 `is_404=True` 时抛 `ShuiNi`。
-- 其他常见异常：参数非法抛 `ValueError`、索引越界抛 `IndexError`、`AcDownload`/`AcLiveUp` 等解析页面失败时可能抛 `AttributeError`/`KeyError`、`save_all()` 未配置 acsaver 抛 `ImportError`、`BananaMall.my_orders()` 抛 `PermissionError`。
+- 其他常见异常：参数非法抛 `ValueError`、索引越界抛 `IndexError`、`AcDownload`/`AcLiveUp` 等解析页面失败时可能抛 `AttributeError`/`KeyError`、`save_all()` 未配置保存目录抛 `RuntimeError`、`BananaMall.my_orders()` 抛 `PermissionError`。
 - 未登录时访问账号模块属性（`acer.message` 等）得到的是 `None`，继续调用其方法会抛 `AttributeError`；请先判断 `acer.is_logined` 或属性是否为 `None`。
 
 ---
@@ -1043,6 +1058,6 @@ except WabbyWabbo as e:
 - **写操作需谨慎**：签到、点赞、投蕉、收藏、关注、评论、发弹幕、删除、举报等都会改变账号状态；示例默认注释掉写操作，请确认后再使用，并遵守 AcFun 用户协议与法律法规。
 - **重试只针对 GET**：`retries` 仅对 GET 生效；POST 不重试，避免重复提交写操作。
 - **不支持创作类写操作**：未提供上传视频、发文章、发动态等接口，`post_article()` / `post_video()` 仅为占位。
-- **acsaver 可选依赖**：需要 `acsaver>=0.1.3` 且 `acsaver_path` 指向已存在目录；否则页面对象的 `save_all()` 抛 `ImportError`。
+- **保存依赖**：`acfunsdk.saver` 已内置，不再需要旧 `acsaver` 包；配置 `Acer(saver_path=...)` 后使用，未配置时页面对象的 `save_all()` 抛 `RuntimeError`。视频/直播需要外部 `ffmpeg`；`Pillow` 为可选 extra（当前非必需）。
 - **`AsyncAcer` 仅访客**：需要登录态请使用同步 `Acer`。
 - **`resource(6, rid)` 不可用**：评论请用 `AcComment(rtype, rid)`（`resource(6, rid)` 会抛 `ValueError` 并提示）。

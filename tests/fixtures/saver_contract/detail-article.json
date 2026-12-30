@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "type": "article",
+  "id": "37416587",
+  "saved_at": 1790000000,
+  "title": "示例文章",
+  "url": "https://www.acfun.cn/article/37416587",
+  "status": "ok",
+  "raw": "article/37416587/data/raw.json",
+  "comments": "data/article/37416587.comments.json",
+  "up": {
+    "uid": 39088,
+    "name": "UP主",
+    "contribute_count": 10,
+    "following_count": 166,
+    "fan_count": 43,
+    "signature": "把喜欢的内容留在本地，慢慢看。"
+  },
+  "cover": "article/37416587/cover.jpg",
+  "members": {
+    "39088": {
+      "name": "UP主",
+      "avatar": "member/39088/avatar.jpg"
+    }
+  },
+  "meta": {
+    "publish_time": 1780000000,
+    "tags": [
+      "测试"
+    ],
+    "view_count": 10,
+    "channel": {
+      "parentId": 63,
+      "parentName": "文章",
+      "name": "生活",
+      "id": 73
+    },
+    "realm": {
+      "realmId": 5,
+      "realmName": "杂谈"
+    },
+    "stow_count": 128,
+    "banana_count": 45,
+    "share_count": 12
+  },
+  "content": {
+    "format": "html",
+    "html": "<p>正文</p>",
+    "text": "正文"
+  },
+  "images": [
+    "article/37416587/img_0.jpg"
+  ]
+}

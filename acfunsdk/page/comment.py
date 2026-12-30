@@ -29,6 +29,7 @@ class AcComment:
         self.sub_comments = {}
         self.commentIds = []
         self.commentsMap = {}
+        self.total = 0
 
     def __repr__(self):
         return f"AcComment([ac{self.sourceId}] Σ{len(self.root_comments)})"
@@ -76,6 +77,7 @@ class AcComment:
         self.hot_comments = list()
         self.root_comments = list()
         self.sub_comments = dict()
+        self.total = 0
         page = 1
         page_max = 10
         while page <= page_max:
@@ -88,6 +90,12 @@ class AcComment:
             self.hot_comments.extend(api_data.get('hotComments', []))
             self.root_comments.extend(api_data.get('rootComments', []))
             self.sub_comments.update(api_data.get('subCommentsMap', {}))
+            total_count = api_data.get('commentCount', api_data.get('totalCount', api_data.get('total')))
+            if self.total <= 0 and total_count is not None:
+                try:
+                    self.total = int(total_count)
+                except (TypeError, ValueError):
+                    pass
             try:
                 page_max = int(api_data.get('totalPage', page))
             except (TypeError, ValueError):

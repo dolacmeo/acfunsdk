@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "type": "video",
+  "id": "4741185",
+  "part": 0,
+  "items": [
+    {
+      "time_ms": 1234,
+      "mode": 1,
+      "color": 16777215,
+      "size": 25,
+      "text": "弹幕1",
+      "type": 0
+    },
+    {
+      "time_ms": 2345,
+      "mode": 5,
+      "color": 16711680,
+      "size": 25,
+      "text": "弹幕2"
+    },
+    {
+      "time_ms": 3000,
+      "mode": 1,
+      "color": 16777215,
+      "size": 25,
+      "text": "",
+      "type": 1,
+      "advanced": {
+        "id": "adv-1",
+        "content": "高级弹幕",
+        "contentType": 0,
+        "startTime": 1000,
+        "durationTime": 3000,
+        "zIndex": 50,
+        "anchor": 4,
+        "wordStyle": {
+          "font": "SimHei",
+          "size": 36,
+          "bold": true,
+          "stroke": true,
+          "color": "#ffffff"
+        },
+        "animationFrames": [
+          {
+            "from": {
+              "pos": {
+                "x": 100,
+                "y": 50,
+                "z": 0
+              },
+              "rotate": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              }
+            },
+            "to": {
+              "pos": {
+                "x": 0,
+                "y": 50,
+                "z": 0
+              },
+              "rotate": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "scale": {
+                "x": 1,
+                "y": 1,
+                "z": 1
+              }
+            },
+            "timingFunction": "linear",
+            "staticTime": 0,
+            "moveTime": 3000
+          }
+        ],
+        "rotate": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        }
+      }
+    }
+  ]
+}

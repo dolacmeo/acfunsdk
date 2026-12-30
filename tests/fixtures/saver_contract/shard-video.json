@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "type": "video",
+  "updated_at": 1790000000,
+  "items": [
+    {
+      "type": "video",
+      "id": "4741185",
+      "title": "示例视频",
+      "up": {
+        "uid": 39088,
+        "name": "UP主"
+      },
+      "cover": "video/4741185/cover.jpg",
+      "saved_at": 1790000000,
+      "status": "ok",
+      "detail": "data/video/4741185.json",
+      "summary": {
+        "parts": 1,
+        "comments": 2,
+        "danmaku": 2
+      }
+    }
+  ]
+}

@@ -142,7 +142,9 @@ class VideoItem:
     @property
     def quality(self) -> list:
         """返回可用的清晰度（transcodeInfos）列表。"""
-        return (self.raw_data or {}).get("transcodeInfos", [])
+        raw: dict = self.raw_data if isinstance(self.raw_data, dict) else {}
+        value = raw.get("transcodeInfos", [])
+        return value if isinstance(value, list) else []
 
     def m3u8_url(self, quality: int | str = 0, hevc: bool = True, only_url: bool = True) -> tuple | dict | None:
         """获取指定清晰度的 m3u8 播放地址。
@@ -209,6 +211,8 @@ class VideoItem:
         if player_path is not None and not os.path.exists(player_path):
             raise FileNotFoundError(str(player_path))
         adapt = self.m3u8_url(quality, hevc, False)
+        if not isinstance(adapt, dict):
+            raise WabbyWabbo("播放数据无效")
         if player_path is None:
             return open_with_default_player(adapt['url'])
         cmds = [str(player_path), adapt['url']]
@@ -296,14 +300,11 @@ class AcDetail:
         self.acer = acer
         self.resource_type = int(rtype)
         self.resource_id = int(rid)
-        self._saver = None
         self.raw_data = {}
         self.is_404 = False
         self.page_text: str | None = None
         self.page_obj = None
-        self.pagelets = []
-        if hasattr(self.acer, 'acsaver'):
-            self._saver = acer.acsaver.get_saver(self)
+        self.pagelets: list[str] = []
         if data is not None:
             self.raw_data = data
             self._bind_funcs()
@@ -375,7 +376,7 @@ class AcDetail:
         return self.raw_data.get("commentCountRealValue", 0)
 
     @property
-    def create_time(self) -> datetime:
+    def create_time(self) -> datetime.datetime:
         """返回资源创建时间（datetime）。"""
         unix = self.raw_data.get("createTimeMillis", time.time() * 1000)
         return datetime.datetime.fromtimestamp(unix / 1000)
@@ -441,11 +442,16 @@ class AcDetail:
         if self.page_text is None and not self.is_404:
             self.loading()
 
-    def save_all(self):
-        """调用 acsaver 保存当前资源，未配置 acsaver 时抛出 ImportError。"""
-        if self._saver is None:
-            raise ImportError("Depend on acsaver>=0.1.3, and need setup 'acsaver_path' in acer first")
-        return self._saver.save_all()
+    def save_all(self, force: bool = False):
+        """调用 saver 保存当前资源；未配置保存目录时抛 RuntimeError。"""
+        saver = getattr(self.acer, 'saver', None)
+        if saver is None:
+            raise RuntimeError("未配置保存目录：请在 Acer(saver_path=...) 中设置 saver_path 后重试")
+        job = saver.get_saver(self)
+        if job is None:
+            from ..saver.errors import SaverError
+            raise SaverError(f"不支持保存的资源类型: {self.__class__.__name__}")
+        return job.save_all(force=force)
 
     @property
     @not_404

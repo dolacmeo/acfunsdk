@@ -375,7 +375,7 @@ class Good:
 ### 5.5 兼容性与代码风格
 
 - **Python 版本**：最低 3.10、最高支持至 3.14（`pyproject.toml` 的 `requires-python = ">=3.10"`，ruff `target-version = "py310"`，CI 矩阵覆盖 3.10–3.14）；可使用 `X | None`、`list[...]` 等语法。
-- **公共 API 稳定**：不随意重命名公开方法或调整参数顺序；新增构造参数必须有默认值；`Acer.__init__` 通过 `**kwargs` 兼容旧关键字（`loading`、`username`、`password`、`header`、`acsaver_path`）。
+- **公共 API 稳定**：不随意重命名公开方法或调整参数顺序；新增构造参数必须有默认值；`Acer.__init__` 通过 `**kwargs` 兼容旧关键字（`loading`、`username`、`password`、`header`、`acsaver_path`、`saver_path`、`saver_config`）。
 - **保留历史命名**：为兼容已有用户，以下拼写/命名保持不变：`AcBangumiList.tans_filters()`、`ReplyMsg.replay()`、`MyContribute` 的 `sortby='viwed'`、`AcFun.AcWen(realm_ids=..., sort_type=...)` 与 `AcWen(acer, realmIds=..., sortType=...)` 的参数命名差异等。
 - **`obj` 约定**：列表/详情方法用 `obj: bool` 控制返回原始数据还是页面对象，默认值沿用现有实现（例如 `AcAlbum.list(obj=False)`、`AcChannel.videos(obj=True)`、`AcSearch.page()` 始终返回对象列表）。
 - **`__repr__` 安全**：404、空数据、缺字段场景下 `repr(obj)` 不应抛异常；集成测试会断言 `repr(obj)` 可用。
@@ -468,11 +468,13 @@ Trusted publishing exchange failure: invalid-publisher: valid token, but no corr
 
 | 伴随包 | 关系 | 约束 |
 | --- | --- | --- |
-| `acsaver` | 可选扩展：内容保存/下载 | 需 `acsaver>=0.1.3`；`base.py` 在导入时用 `packaging.version.Version(importlib.metadata.version("acsaver")) >= Version("0.1.3")` 检测，未安装（`PackageNotFoundError`）时跳过；仅当 `Acer(acsaver_path=...)` 传入**已存在的目录**时才实例化 `AcSaver`，页面对象据此提供 `save_all()` |
+| `acsaver`（旧） | 旧版独立 Python 包/静态资源；**不再改造** | 仅作迁移/旧实现参考；`acfunsdk` 不再运行时依赖或检测它，`acsaver_path` 仅作为新 `saver_path` 的兼容别名 |
+| `acfunsdk.saver`（内置） | 内容保存/下载/资料库/迁移/本地只读服务/CLI | 随主包发布；`import acfunsdk` 不加载，首次访问 `acer.saver`/`save_all()` 懒加载；数据契约见 `docs/saver-data-contract.md`，测试见 `tests/test_saver_*.py` |
+| `acsaver-ui`（新） | 独立 npm 前端项目 | 新仓库，承载前端源码与 `ui-v*` Release/manifest；旧 `acsaver` 仓库不修改 |
 | `acfunsdk-ws` | 已合并进 `acfunsdk`（0.10.0）；旧包仅保留过渡兼容层 | 过渡层依赖 `acfunsdk>=0.10.0`，不再维护第二套实现 |
 
 - **`<0.10.0` 兼容约束**：在 `0.9.x` 系列中，伴随包（`acsaver`、`acfunsdk-ws`）面向 `acfunsdk<0.10.0` 兼容。因此 0.9.x 的补丁/次版本不得引入破坏性 API 变更；发布 `0.10.0` 前需评估破坏性改动，并同步升级伴随包的版本约束与实现。
-- `acsaver` 集成点：`acfunsdk/base.py`（导入检测与 `AcSaver` 实例化）、`acfunsdk/page/utils.py`（`AcDetail.save_all()`）、`acfunsdk/page/live.py`（`AcLiveUp.save_all()`）。修改这些位置时需同步验证 `acsaver>=0.1.3` 的可用性。
+- `saver` 集成点：`acfunsdk/base.py`（`saver_path`/`saver`/`acsaver` 懒属性与 `Acer.close()` 级联）、`acfunsdk/page/utils.py`（`AcDetail.save_all()`）、`acfunsdk/page/live.py`（`AcLiveUp.save_all()`）、`acfunsdk/page/member.py`（`AcUp.save_all()`）。修改这些位置时需跑 `tests/test_saver_integration.py` 与契约测试。
 - `acfunsdk-ws` 为独立伴随包，不在核心包内导入；其兼容性依赖 `acfunsdk` 的公共 API（`Acer`、页面对象、`AcSource` 等）保持稳定。
 
 ---

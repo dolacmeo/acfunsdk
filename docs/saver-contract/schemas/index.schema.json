@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Saver root index",
+  "type": "object",
+  "required": [
+    "schema",
+    "updated_at",
+    "counts",
+    "shards"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "updated_at": {
+      "type": "integer"
+    },
+    "counts": {
+      "type": "object",
+      "required": [
+        "video",
+        "bangumi",
+        "article",
+        "moment",
+        "live",
+        "member"
+      ],
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "shards": {
+      "type": "object",
+      "required": [
+        "video",
+        "bangumi",
+        "article",
+        "moment",
+        "live",
+        "member"
+      ],
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  }
+}

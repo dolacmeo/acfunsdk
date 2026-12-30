@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "updated_at": 1790000000,
+  "counts": {
+    "video": 1,
+    "bangumi": 1,
+    "article": 1,
+    "moment": 1,
+    "live": 1,
+    "member": 1
+  },
+  "shards": {
+    "video": "data/index/video.json",
+    "bangumi": "data/index/bangumi.json",
+    "article": "data/index/article.json",
+    "moment": "data/index/moment.json",
+    "live": "data/index/live.json",
+    "member": "data/index/member.json"
+  }
+}

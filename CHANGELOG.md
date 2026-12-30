@@ -16,6 +16,17 @@
 - 修复登录健壮性：Web 的 app 页/`personalInfo` 返回 403 时回退到 App 个人资料；App 登录/令牌/退出请求携带 App 公共 headers/query；`MyFavourite.video_groups()` 对非 JSON 响应返回 None，单个账号模块初始化失败不再阻断登录；登录/`loading()` 中途失败回滚状态（保留 Cookie domain/path），已登录会话重新登录失败时保留原会话；主动写入的凭据 Cookie 限定 `domain=.acfun.cn` 避免跨域泄漏；读取/持久化 Cookie 遍历 jar 避免同名 `CookieConflict`；`AcApp.video()` 预填数据不再回源 Web 详情页覆盖或触发 403/404 误判。
 - 新增登录态 App 只读查询：个人资料、消息中心（读取/清空/配置）、时钟、历史、稍后再看、任务面板/完成状态、关注标签、钱包查询全集（余额/优惠券/券记录/支付记录/押金商品/礼包/打赏卡片信息）、追番/关注 feed。
 - 新增 `AcApp.video(douga_id)`：把 App `douga/info` 响应适配到现有 `AcVideo`（标题/封面/计数/分 P/UP）；`article_info` 自动剥离 `ac` 前缀；修正 `new_danmaku_list` 默认参数为 `resource_type=9`（`resourceId` 需为视频 `videoId`）。
+- 内置 `acfunsdk.saver` 子包：内容保存（视频/番剧/文章/动态/直播/成员）、版本化 JSON 数据契约（`schema: 1`）、索引分片/原子写/文件锁/`rebuild-index`/`verify`、HTML 消毒、旧 `acsaver` 0.1.5 保存库迁移工具、本地只读 HTTP 服务（Range/安全/SPA）、前端产物同步（manifest/zip 校验）与 `python -m acfunsdk.saver` CLI。
+- 新增数据契约文档 `docs/saver-data-contract.md`、JSON Schema 与契约 fixture/测试。
+- 新增 `AcUp.save_all()`；`Acer(saver_path=...)`、`acer.saver` 懒加载属性与 `acsaver_path`/`acer.acsaver` 兼容别名。
+- 新增 `acsaver-ui` 独立前端项目（新仓库，Vite + Vue 3 + TypeScript）；旧 `dolaCmeo/acsaver` 仓库不再改造。
+- 弹幕契约保留高级弹幕：`danmaku_to_contract` 输出 `type`（`danmakuType` 0 普通 / 1 高级），并在 `danmakuType=1` 且 `advancedDanmakuExtData` 可解析为对象时输出 `advanced`；同步 `docs/saver-contract/schemas/danmaku.schema.json` 与 fixture。
+- 新增 `python -m acfunsdk.saver backfill-danmaku <root> [--dry-run] [--limit N] [--type all|video|bangumi] [--json]`：扫描 `data/{video,bangumi}/*.json` 的 parts，用保存的 `parts[].id` 重拉弹幕并写回契约 JSON（含高级字段），接口 0 条/失败保留原文件并汇总 warning，内容一致不写盘（幂等）。
+
+### Changed
+
+- `save_all()` 未配置保存目录时由 `ImportError` 改为抛 `RuntimeError`；部分分 P 失败抛 `SavePartialError` 并保留 `partial` 数据。
+- 移除对旧 `acsaver` Python 包的运行时检测/依赖；`import acfunsdk` 不加载 `acfunsdk.saver`。
 
 ### Fixed
 

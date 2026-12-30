@@ -559,7 +559,7 @@ with Acer(loading="username") as acer:
 | `ShuiNi` | `FileNotFoundError` | 水逆：内容不存在或已删除（404），`@not_404` 装饰的方法会抛出；带 `resource_id` 属性 |
 | `NiShuiA` | `PermissionError` | 你谁啊：非本人无权操作 |
 | `LuanJiangHua` | `ConnectionRefusedError` | 乱讲话：401 被服务器拒绝 |
-| `WabbyWabbo` | `ValueError` | 听不懂：数据格式已变更或页面/接口解析失败 |
+| `WabbyWabbo` | `ValueError` | 歪比巴卜：数据格式已变更或页面/接口解析失败 |
 
 ```python
 from acfunsdk.exceptions import AcExploded, NotInCar, ShuiNi, NiShuiA, LuanJiangHua, WabbyWabbo

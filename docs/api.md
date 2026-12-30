@@ -1243,7 +1243,7 @@ WS 异常沿用现有异常语义：`WSConnectionError`/`WSClosed`/`WSTimeoutErr
 | `ShuiNi` | `FileNotFoundError` | `ShuiNi(message: str = '水逆 (你想要的并不存在)', resource_id: str = None)` | `resource_id` | 水逆：内容不存在（404），`@not_404` 装饰的方法抛出 |
 | `NiShuiA` | `PermissionError` | 继承基类构造 | — | 你谁啊：非本人无权操作；当前 SDK 代码中已定义但未直接抛出 |
 | `LuanJiangHua` | `ConnectionRefusedError` | 继承基类构造 | — | 乱讲话：401 被服务器拒绝；当前 SDK 代码中已定义但未直接抛出 |
-| `WabbyWabbo` | `ValueError` | 继承基类构造 | — | 听不懂：数据格式已变更、页面/接口解析失败、接口 `result` 非预期、`tokens` 缺少字段、Cookie 格式错误等 |
+| `WabbyWabbo` | `ValueError` | 继承基类构造 | — | 歪比巴卜：数据格式已变更、页面/接口解析失败、接口 `result` 非预期、`tokens` 缺少字段、Cookie 格式错误等 |
 
 **装饰器**：
 

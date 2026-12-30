@@ -950,7 +950,7 @@ asyncio.run(main())
 | `ShuiNi` | `FileNotFoundError` | 水逆：内容不存在或已删除（404） | `@not_404` 装饰的方法在对象 `is_404=True` 时抛出；带 `resource_id` 属性 |
 | `NiShuiA` | `PermissionError` | 你谁啊：非本人无权操作 | 已定义，当前 SDK 代码中未直接抛出 |
 | `LuanJiangHua` | `ConnectionRefusedError` | 乱讲话：401 被服务器拒绝 | 已定义，当前 SDK 代码中未直接抛出 |
-| `WabbyWabbo` | `ValueError` | 听不懂：数据格式已变更或解析失败 | 页面内嵌 JSON 解析失败、接口 `result` 非预期、`tokens` 缺少字段、Cookie 格式错误等 |
+| `WabbyWabbo` | `ValueError` | 歪比巴卜：数据格式已变更或解析失败 | 页面内嵌 JSON 解析失败、接口 `result` 非预期、`tokens` 缺少字段、Cookie 格式错误等 |
 
 ```python
 from acfunsdk import Acer

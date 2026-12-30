@@ -1,6 +1,7 @@
 """同步客户端 Acer：登录态管理、请求封装与用户互动接口。"""
 import os
 import asyncio
+import copy
 import json
 import logging
 import time
@@ -29,6 +30,24 @@ except PackageNotFoundError:
     pass
 
 __author__ = 'dolacmeo'
+
+
+def _first_cookie_value(cookies, name: str):
+    """按名称取第一个非空 Cookie 值，遍历 jar 以避免同名 CookieConflict。"""
+    if cookies is None:
+        return None
+    if isinstance(cookies, dict):
+        return cookies.get(name) or None
+    jar = getattr(cookies, 'jar', cookies)
+    for cookie in jar:
+        if getattr(cookie, 'name', None) == name and getattr(cookie, 'value', None):
+            return cookie.value
+    return None
+
+
+def _jar_pairs(cookies) -> list[tuple[str, str, str, str]]:
+    """返回 (name, value, domain, path) 列表，保留作用域且避免 CookieConflict。"""
+    return [(c.name, c.value, c.domain or '', c.path or '/') for c in cookies.jar]
 
 
 class Acer:
@@ -297,7 +316,7 @@ class Acer:
         try:
             live_page_req = self._request("GET", AcSource.routes['app'])
             if live_page_req.status_code == 200:
-                self.did = live_page_req.cookies.get('_did')
+                self.did = _first_cookie_value(live_page_req.cookies, '_did')
             elif live_page_req.status_code == 403:
                 logging.warning("app 页返回 403，跳过 _did 获取并继续会话初始化")
             else:
@@ -326,7 +345,8 @@ class Acer:
                 api_st = api_data.get("acfun.midground.api_st", '')
                 if login_mode == 'app':
                     app_token = (self.tokens.get('access_token') or self.tokens.get('api_at')
-                                 or self.client.cookies.get('old_token') or self.client.cookies.get('token') or '')
+                                 or _first_cookie_value(self.client.cookies, 'old_token')
+                                 or _first_cookie_value(self.client.cookies, 'token') or '')
                     user_id = api_data.get('userId') or self.data.get('userId') or self.tokens.get('userId')
                     self.tokens = {
                         'ssecurity': ssecurity,
@@ -338,7 +358,7 @@ class Acer:
                         self.tokens['userId'] = user_id
                         self.data.setdefault('userId', user_id)
                     if api_st:
-                        self.client.cookies.set('acfun.midground.api_st', api_st)
+                        self.client.cookies.set('acfun.midground.api_st', api_st, domain='.acfun.cn', path='/')
                     self.login_mode = 'app'
                     if not self.data.get('userName'):
                         try:
@@ -355,8 +375,8 @@ class Acer:
                         "api_st": api_st,
                         "api_at": api_data.get("acfun.midground.api.at", ''),
                     }
-                    access_token = (self.tokens['api_at'] or self.client.cookies.get('old_token')
-                                    or self.client.cookies.get('token') or '')
+                    access_token = (self.tokens['api_at'] or _first_cookie_value(self.client.cookies, 'old_token')
+                                    or _first_cookie_value(self.client.cookies, 'token') or '')
                     if access_token:
                         self.tokens['access_token'] = access_token
                     user_id = api_data.get('userId')
@@ -364,7 +384,7 @@ class Acer:
                         self.tokens['userId'] = user_id
                         self.data.setdefault('userId', user_id)
                     if api_st:
-                        self.client.cookies.set('acfun.midground.api_st', api_st)
+                        self.client.cookies.set('acfun.midground.api_st', api_st, domain='.acfun.cn', path='/')
                     self.login_mode = 'web'
                     info_req = self._request("GET", AcSource.apis['personalInfo'])
                     if info_req.status_code == 200:
@@ -429,7 +449,7 @@ class Acer:
             'did': getattr(self, 'did', None),
             'data': dict(self.data or {}),
             'tokens': dict(self.tokens or {}),
-            'cookies': dict(self.client.cookies),
+            'cookie_jar': [copy.copy(c) for c in self.client.cookies.jar],
             'modules': {attr: getattr(self, attr, None) for attr in module_attrs},
         }
 
@@ -441,7 +461,8 @@ class Acer:
         self.data = snapshot['data']
         self.tokens = snapshot['tokens']
         self.client.cookies.clear()
-        self.client.cookies.update(snapshot['cookies'])
+        for cookie in snapshot.get('cookie_jar', ()):
+            self.client.cookies.jar.set_cookie(copy.copy(cookie))
         for attr, value in snapshot['modules'].items():
             setattr(self, attr, value)
 
@@ -456,12 +477,13 @@ class Acer:
                 'version': 2,
                 'mode': 'app',
                 'did': self.did,
-                'cookies': dict(self.client.cookies.items()),
+                'cookies': {c.name: c.value for c in self.client.cookies.jar},
+                'cookie_jar': [list(item) for item in _jar_pairs(self.client.cookies)],
                 'tokens': dict(self.tokens),
                 'data': dict(self.data),
             }
         else:
-            payload = dict(self.client.cookies.items())
+            payload = {c.name: c.value for c in self.client.cookies.jar}
         cookie = json.dumps(payload, separators=(',', ':'), ensure_ascii=False)
         cookie = B64s(cookie.encode(), len(username)).b64encode()
         cookie_path = self._cookie_path(username)
@@ -477,25 +499,42 @@ class Acer:
                 cookie_data = f.read()
         except FileNotFoundError as e:
             raise FileNotFoundError(f"Cookie 文件不存在: {cookie_path}") from e
+        snapshot = self._snapshot_login_state()
         try:
             cookie = B64s(cookie_data, len(username)).b64decode()
             cookie_json = json.loads(cookie.decode())
             if not isinstance(cookie_json, dict):
                 raise ValueError("cookie 内容不是 JSON 对象")
+            self.client.cookies.clear()
+            self.tokens = {}
+            self.data = {}
             if cookie_json.get('version') == 2 and isinstance(cookie_json.get('cookies'), dict):
                 self.login_mode = cookie_json.get('mode') if cookie_json.get('mode') in ('web', 'app') else 'web'
                 self.tokens = dict(cookie_json.get('tokens') or {})
                 self.data = dict(cookie_json.get('data') or {})
                 if cookie_json.get('did'):
                     self.did = cookie_json.get('did')
-                self.client.cookies.update(cookie_json['cookies'])
+                if isinstance(cookie_json.get('cookie_jar'), list):
+                    for item in cookie_json['cookie_jar']:
+                        name, value, domain, path = (list(item) + ['', '', '/'])[:4]
+                        self.client.cookies.set(str(name), str(value), domain=domain or '', path=path or '/')
+                else:
+                    for name, value in cookie_json['cookies'].items():
+                        self.client.cookies.set(str(name), str(value), domain='.acfun.cn', path='/')
             else:
-                self.client.cookies.update(cookie_json)
                 self.login_mode = 'web'
+                for name, value in cookie_json.items():
+                    self.client.cookies.set(str(name), str(value), domain='.acfun.cn', path='/')
+            self.is_logined = True
+            self._get_personal()
         except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as e:
+            self._restore_login_state(snapshot)
+            if isinstance(e, WabbyWabbo):
+                raise
             raise WabbyWabbo(f"Cookie 文件格式错误: {cookie_path} ({e})") from e
-        self.is_logined = True
-        self._get_personal()
+        except Exception:
+            self._restore_login_state(snapshot)
+            raise
 
     def login(self, username, password, key=None, captcha=None, *, mode: str = 'web') -> bool:
         """使用账号密码登录，mode 选择 Web 或 App 登录接口。
@@ -513,58 +552,63 @@ class Acer:
         }
         snapshot = self._snapshot_login_state()
         if mode == 'app':
-            api_req = self._request(
-                "POST", AcSource.apis['login_app'], params=self.app._common_query(),
-                data=form_data, headers=self.app._headers(form=True),
-            )
-            result = api_req.json()
-            ok = result.get('result', 0 if result.get('token') else 1) == 0
-            self.is_logined = ok
-            if ok is True:
-                try:
-                    self.login_mode = 'app'
-                    access_token = result.get('token') or ''
-                    ac_pass = result.get('acPasstoken') or result.get('acPassToken') or ''
-                    user_id = result.get('userid', result.get('userId'))
-                    self.tokens = {'access_token': access_token} if access_token else {}
-                    self.data = {k: v for k, v in result.items() if k not in (
-                        'token', 'acPasstoken', 'acPassToken', 'acSecurity', 'password'
-                    )}
-                    if user_id is not None:
-                        self.data['userId'] = user_id
-                    self.data['userName'] = result.get('username', result.get('userName'))
-                    cookie_values = {}
-                    if user_id not in (None, ''):
-                        cookie_values['auth_key'] = str(user_id)
-                        cookie_values['userId'] = str(user_id)
-                    if ac_pass:
-                        cookie_values['acPasstoken'] = ac_pass
-                    if access_token:
-                        cookie_values['old_token'] = access_token
-                    if cookie_values:
-                        self.client.cookies.update(cookie_values)
-                    self._get_personal()
-                    self._save_cookie_file(username)
-                except Exception:
-                    self._restore_login_state(snapshot)
-                    raise
-            return self.is_logined
-        api_req = self._request("POST", AcSource.apis['login'], data=form_data)
-        result = api_req.json()
-        self.is_logined = result.get('result', 1) == 0
-        if self.is_logined is True:
             try:
-                self.login_mode = 'web'
-                self.data = {
-                    'userId': result.get('userId'),
-                    'userName': result.get('username'),
-                }
+                api_req = self._request(
+                    "POST", AcSource.apis['login_app'], params=self.app._common_query(),
+                    data=form_data, headers=self.app._headers(form=True),
+                )
+                result = api_req.json()
+                ok = result.get('result', 0 if result.get('token') else 1) == 0
+                if not ok:
+                    self._restore_login_state(snapshot)
+                    return False
+                self.is_logined = True
+                self.login_mode = 'app'
+                access_token = result.get('token') or ''
+                ac_pass = result.get('acPasstoken') or result.get('acPassToken') or ''
+                user_id = result.get('userid', result.get('userId'))
+                self.tokens = {'access_token': access_token} if access_token else {}
+                self.data = {k: v for k, v in result.items() if k not in (
+                    'token', 'acPasstoken', 'acPassToken', 'acSecurity', 'password'
+                )}
+                if user_id is not None:
+                    self.data['userId'] = user_id
+                self.data['userName'] = result.get('username', result.get('userName'))
+                cookie_values = {}
+                if user_id not in (None, ''):
+                    cookie_values['auth_key'] = str(user_id)
+                    cookie_values['userId'] = str(user_id)
+                if ac_pass:
+                    cookie_values['acPasstoken'] = ac_pass
+                if access_token:
+                    cookie_values['old_token'] = access_token
+                if cookie_values:
+                    for name, value in cookie_values.items():
+                        self.client.cookies.set(name, value, domain='.acfun.cn', path='/')
                 self._get_personal()
                 self._save_cookie_file(username)
             except Exception:
                 self._restore_login_state(snapshot)
                 raise
-        return self.is_logined
+            return True
+        try:
+            api_req = self._request("POST", AcSource.apis['login'], data=form_data)
+            result = api_req.json()
+            if result.get('result', 1) != 0:
+                self._restore_login_state(snapshot)
+                return False
+            self.is_logined = True
+            self.login_mode = 'web'
+            self.data = {
+                'userId': result.get('userId'),
+                'userName': result.get('username'),
+            }
+            self._get_personal()
+            self._save_cookie_file(username)
+        except Exception:
+            self._restore_login_state(snapshot)
+            raise
+        return True
 
     def logout(self) -> bool:
         """退出登录并重置客户端会话与个人子模块。"""

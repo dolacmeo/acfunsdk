@@ -237,7 +237,7 @@
 
 - 新增 `acfunsdk/app/client.py` 的 `AcApp`，通过 `acer.app` 访问；已实现匿名只读 P0/P1 接口（导航、精选/发现、频道/标签、视频详情与播放信息、弹幕列表/轮询、搜索各类型、排行、番剧、文章、用户、直播基础信息等）及登录态只读查询。
 - `acfunsdk/app` 已从 `pyproject.toml` 的构建排除项移除；`uv build` 生成的 wheel 已包含 `acfunsdk/app/*.py`。
-- 新增 `tests/test_app_offline.py`（12 项）与 `tests/test_app_login_offline.py`（8 项）；全量离线测试 247 项通过，ruff/mypy 通过。
+- 新增 `tests/test_app_offline.py`（13 项）与 `tests/test_app_login_offline.py`（13 项）；全量离线测试 253 项通过，ruff/mypy 通过。
 - 真实账号验证：Web/App 登录、v2 Cookie 恢复、`personal_info`、`message_load/clear`、`history_list`、`later_list`、`task_panel/task_completion`、`tag_stow_list`、`favorite_bangumi_feed`、`follow_feed`、`follow_douga_feed` 均返回 `result=0`；`wallet_*` 与 `comment/list` 即使已登录仍返回 `105001`（需要 App `sign`，暂保留 Web 回退）。
 - 已补 `AcApp.danmaku(video_id)`：自动分页调用 App 弹幕列表并返回现有 `AcDanmaku`（数据项字段与 `Danmaku` 兼容）。
 - 已补登录态只读查询：个人资料、消息中心读取/清空、时钟、历史、稍后再看、任务面板/完成状态、关注标签、钱包全部查询（余额/优惠券/券记录/支付记录/押金商品/礼包/打赏卡片信息）、追番/关注 feed、关注分组/粉丝列表、粉丝团勋章/用户信息、收藏夹/收藏列表、专辑、稿件管理列表；写操作仍未实现。

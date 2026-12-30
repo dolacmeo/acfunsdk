@@ -1,5 +1,5 @@
 # coding=utf-8
-"""AcFun App 接口客户端（首期：匿名只读 P0/P1）。"""
+"""AcFun App 接口客户端（匿名只读 P0/P1 + 登录态只读查询 P2）。"""
 from __future__ import annotations
 
 import time
@@ -19,8 +19,9 @@ APP_VERSION = '7.11.0.1334'
 class AcApp:
     """AcFun App 接口入口，通过 ``acer.app`` 访问。
 
-    目前只封装匿名只读的 P0/P1 接口；所有方法返回接口原始 JSON（dict/list）。
-    请求会自动附带 App 公共 query 与 headers；不处理登录签名，登录态接口留待后续。
+    封装匿名只读 P0/P1 与登录态只读查询（P2）；方法默认返回接口原始 JSON（dict/list），
+    ``video()`` / ``danmaku()`` 复用现有 AcVideo / AcDanmaku。请求自动附带 App 公共 query 与
+    headers；不处理 App ``sign`` 签名，钱包与 ``comment/list`` 等接口可能返回 ``105001``。
     """
 
     def __init__(self, acer):
@@ -53,9 +54,9 @@ class AcApp:
             if value:
                 return str(value)
         for key in ('old_token', 'token', 'acfun.midground.api.at'):
-            value = self.acer.client.cookies.get(key)
-            if value:
-                return str(value)
+            for cookie in self.acer.client.cookies.jar:
+                if cookie.name == key and cookie.value:
+                    return str(cookie.value)
         return None
 
     def _headers(self, *, form: bool = False) -> dict[str, str]:
@@ -259,7 +260,10 @@ class AcApp:
     def video(self, douga_id: str | int, data: dict | None = None) -> AcVideo:
         """返回复用现有 ``AcVideo`` 的 App 视频对象（data 可传入已获取的 douga/info 响应）。"""
         payload = data if data is not None else self.douga_info(douga_id)
-        return AcVideo(self.acer, douga_id, payload)
+        video = AcVideo(self.acer, douga_id, payload)
+        # 数据已由 App 接口提供：标记 page_text 非 None，避免 video() 的 _ensure_loaded 回源 Web 页覆盖数据或遇 403
+        video.page_text = ''
+        return video
 
     def play_m3u8_v2(self, video_id: int, resource_id: int, resource_type: int = 2,
                      mkey: str | None = None) -> dict:

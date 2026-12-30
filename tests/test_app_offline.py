@@ -175,6 +175,32 @@ def test_app_raw_helper_validates_path():
         acer.close()
 
 
+def test_app_video_prefilled_does_not_reload_web_page():
+    paths = []
+
+    def handler(request):
+        paths.append(request.url.path)
+        if request.url.path == '/rest/app/douga/info':
+            return httpx.Response(200, json={
+                'result': 0, 'dougaId': 4741185, 'title': 'App Video',
+                'coverUrl': 'https://example.invalid/c.jpg', 'viewCount': 3,
+                'videoList': [{'id': '6430725', 'title': 'P1'}],
+                'user': {'id': '13215999', 'name': 'UP'},
+            })
+        raise AssertionError(f'unexpected request: {request.url}')
+
+    acer, calls = make_acer(handler)
+    try:
+        v = acer.app.video(4741185)
+        v.get_video = lambda vid, title, referer: {'vid': vid}
+        item = v.video(0)
+        assert item == {'vid': '6430725'}
+        assert v.is_404 is False
+        assert v.title == 'App Video' and paths == ['/rest/app/douga/info']
+    finally:
+        acer.close()
+
+
 def test_app_module_export():
     import acfunsdk.app as app_module
     assert app_module.AcApp is AcApp

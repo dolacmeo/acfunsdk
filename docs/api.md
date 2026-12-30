@@ -116,7 +116,7 @@ Acer(*, timeout=10, follow_redirects=True, proxy=None, trust_env=True,
 | `get(url_str: str, title=None)` | 页面对象 \| `None` | 等价于 `self.acfun.get(url_str, title)`，按 URL 路由 |
 | `async get_async(url_str: str, title=None)` | 页面对象 \| `None` | `await asyncio.to_thread(self.get, url_str, title)` |
 | `login(username, password, key=None, captcha=None, *, mode: Literal['web', 'app'] = 'web')` | `bool` | 统一账号密码登录入口；`mode='web'` 走 Web 登录并保持旧 Cookie 文件格式，`mode='app'` 走 `/rest/app/login/signin`（自动携带 App 公共 query/headers）并以 v2 结构保存 cookies/tokens/data；成功后设置 `is_logined=True`、`login_mode` 并拉取个人信息/令牌；登录中途失败会回滚登录状态；Web 的 `app` 页或 `personalInfo` 返回 403 时回退到 App 个人资料；单个账号模块初始化失败不阻断登录；`key`/`captcha` 用于验证码流程 |
-| `loading(username)` | `None` | 从 `<cookie_dir>/<username>.cookies` 读取 Cookie 并恢复登录态；兼容旧版平铺 Cookie 与 App v2 结构（`mode`/`did`/`cookies`/`tokens`/`data`）；文件不存在抛 `FileNotFoundError`，格式错误抛 `WabbyWabbo` |
+| `loading(username)` | `None` | 从 `<cookie_dir>/<username>.cookies` 读取 Cookie 并恢复登录态；兼容旧版平铺 Cookie 与 App v2 结构（`mode`/`did`/`cookies`/`cookie_jar`/`tokens`/`data`）；恢复 Cookie 限定 `.acfun.cn`（v2 优先按 `cookie_jar` 恢复原 domain/path），文件不存在抛 `FileNotFoundError`，格式错误或恢复后令牌刷新失败抛 `WabbyWabbo`/`AcExploded` 并回滚到恢复前状态 |
 | `logout()` | `bool` | 按当前 `login_mode` 请求退出接口（异常被忽略），关闭旧 client 并重建，清空 `is_logined`、`data`、`tokens`、账号模块并重建 `acfun` |
 | `close()` | `None` | 关闭底层 `httpx.Client` |
 | `signin()` | `bool` | **需登录**；每日签到；`data.get('signIn') is True` 时直接返回 `True`，否则以接口 `result == 0` 为成功 |
@@ -1189,7 +1189,7 @@ with Acer() as acer:
 | `selection_feed(pcursor='', count=10, ext_params=None, mkey=None)` | `POST /rest/app/selection/feed` |
 | `discovery_tags(pcursor='', resource_count_per_tag=3)` | `POST /rest/app/discovery/feed/tags` |
 | `douga_info(douga_id, mkey=None, video_id=None)` | `GET /rest/app/douga/info` |
-| `video(douga_id, data=None)` | 复用现有 `AcVideo`：未传 `data` 时调用 `douga_info` 并返回 `AcVideo` 对象 |
+| `video(douga_id, data=None)` | 复用现有 `AcVideo`：未传 `data` 时调用 `douga_info` 并返回 `AcVideo` 对象（预填 App 数据，不再回源 Web 详情页覆盖） |
 | `danmaku(video_id, parent=None, count=200, enable_advanced=True, sort_type=1, asc=False, max_pages=10)` | 复用现有 `AcDanmaku`：自动分页调用 `new_danmaku_list` 并返回弹幕集合 |
 | `search_video(keyword, request_id=None, sort_type=1, channel_id=None, pcursor='', mkey=None, arubamu_id=None)` | `GET /rest/app/search/video` |
 | `new_danmaku_list(resource_id, resource_type=9, enable_advanced=True, pcursor='', count=20, sort_type=1, asc=False)` | `POST /rest/app/new-danmaku/list`；`resource_id` 为视频 `videoId`（分 P id），`resource_type=9` |

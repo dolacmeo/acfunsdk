@@ -59,7 +59,7 @@ def test_app_p0_get_and_form_requests():
         acer.app.discovery_tags(pcursor='', resource_count_per_tag=4)
         acer.app.douga_info(4741185, video_id=6430725)
         acer.app.search_video('猫', request_id='rid', sort_type=2, pcursor='p2')
-        acer.app.new_danmaku_list(4741185, resource_type=2, count=20, asc=True)
+        acer.app.new_danmaku_list(6430725, count=20, asc=True)
     finally:
         acer.close()
 
@@ -86,7 +86,8 @@ def test_app_p0_get_and_form_requests():
     assert calls[5].url.params['sortType'] == '2'
     assert 'channelId' not in calls[5].url.params
     body = form_body(calls[6])
-    assert body['resourceId'] == '4741185'
+    assert body['resourceId'] == '6430725'
+    assert body['resourceType'] == '9'
     assert body['enableAdvanced'] == 'true'
     assert body['asc'] == 'true'
     assert body['sortType'] == '1'
@@ -125,7 +126,7 @@ def test_app_p1_requests():
     assert calls[9].url.path == '/rest/app/live/channel'
     assert calls[9].url.params['filters'] == 'hot'
     assert calls[10].url.params['tagId'] == '9'
-    assert calls[11].url.params['articleId'] == 'ac37416587'
+    assert calls[11].url.params['articleId'] == '37416587'
     assert calls[12].url.params['userId'] == '42'
 
 
@@ -178,3 +179,37 @@ def test_app_module_export():
     import acfunsdk.app as app_module
     assert app_module.AcApp is AcApp
     assert app_module.APP_VERSION == '7.11.0.1334'
+
+
+def test_app_video_adapter_and_article_id():
+    from acfunsdk.page.video import AcVideo
+
+    def handler(request):
+        calls.append(request)
+        if request.url.path == '/rest/app/douga/info':
+            return httpx.Response(200, json={
+                'result': 0,
+                'title': 'App Video',
+                'coverUrl': 'https://example.invalid/cover.jpg',
+                'viewCount': 12,
+                'videoList': [{'id': '6430725', 'title': 'Part1'}],
+                'user': {'id': '13215999', 'name': 'UP'},
+            })
+        if request.url.path == '/rest/app/article/info':
+            return httpx.Response(200, json={'result': 0, 'title': 'Article', 'articleId': 37416587})
+        raise AssertionError(request.url)
+
+    acer, calls = make_acer(handler)
+    try:
+        video = acer.app.video(4741185)
+        assert isinstance(video, AcVideo)
+        assert video.title == 'App Video'
+        assert video.cover == 'https://example.invalid/cover.jpg'
+        assert video.view_count == 12
+        assert video.video_list[0]['id'] == '6430725'
+        assert video.up_uid == '13215999' and video.up_name == 'UP'
+        assert len(calls) == 1
+        assert acer.app.article_info('ac37416587')['result'] == 0
+        assert calls[-1].url.params['articleId'] == '37416587'
+    finally:
+        acer.close()

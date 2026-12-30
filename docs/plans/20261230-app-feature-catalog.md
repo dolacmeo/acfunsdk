@@ -96,7 +96,7 @@
 | `AcComment.list(source_id, source_type, ...)` | `GET /rest/app/comment/list` | 现有 `AcComment` 用 Web；列表 105001 待解 | P1（待验证） |
 | `AcComment.list_by_floor(...)` / `sublist(...)` / `pivot(...)` / `sub_comment_session(...)` | `comment/listByFloor`、`sublist`、`listPivot`、`subCommentSession` | 无 App 版 | P1 |
 | `AcComment.add(...)` / `like(...)` / `unlike(...)` / `delete(...)` | `comment/add`、`like`、`unlike`、`delete` | 现有 `AcComment` 写操作走 Web | P2（需登录/sign/可能人脸） |
-| `AcDanmaku.list(resource_id, resource_type, ...)` | `POST /rest/app/new-danmaku/list` | 现有 `AcDanmaku` 用 Web | P0（已验证） |
+| `AcDanmaku.list(resource_id, resource_type, ...)` | `POST /rest/app/new-danmaku/list` | 现有 `AcDanmaku` 用 Web；`resource_id` 为视频 `videoId`（分 P id），`resource_type=9` | P0（已验证） |
 | `AcDanmaku.poll(...)` / `poll_by_position(...)` / `preload(...)` | `new-danmaku/poll`、`pollByPosition`、`preload` | 无 App 版 | P1 |
 | `AcDanmaku.add(...)` / `like(...)` / `report(...)` | `new-danmaku/add`、`like`、`like/cancel`、`danmaku/report` | 现有 `AcDanmaku` 写操作走 Web | P2 |
 | `AcDanmaku.block_words(...)` / `style_list(...)` / `advanced(...)` | `new-danmaku/blockWords/*`、`styleDanmaku/list`、`getAdvancedAvailable` | 无 App 版 | P2 |
@@ -237,7 +237,8 @@
 
 - 新增 `acfunsdk/app/client.py` 的 `AcApp`，通过 `acer.app` 访问；已实现匿名只读 P0/P1 接口（导航、精选/发现、频道/标签、视频详情与播放信息、弹幕列表/轮询、搜索各类型、排行、番剧、文章、用户、直播基础信息等）。
 - `acfunsdk/app` 已从 `pyproject.toml` 的构建排除项移除；`uv build` 生成的 wheel 已包含 `acfunsdk/app/*.py`。
-- 新增 `tests/test_app_offline.py`（7 项）与 `tests/test_app_login_offline.py`（5 项）；全量离线测试 239 项通过，ruff/mypy 通过。
+- 新增 `tests/test_app_offline.py`（8 项）与 `tests/test_app_login_offline.py`（5 项）；全量离线测试 240 项通过，ruff/mypy 通过。
+- 已补 `AcApp.video(douga_id)`，把 App `douga/info` 响应直接适配到现有 `AcVideo`（标题/封面/计数/分 P/UP 信息）；`article_info` 自动剥离 `ac` 前缀；弹幕列表默认改为 `resource_type=9`（resourceId 为 videoId）。
 - 统一登录 `Acer.login(..., mode='app')` 已实现：Web 保持旧 Cookie 文件格式；App 走 `/rest/app/login/signin` + `/rest/app/token/get`，以 v2 结构保存 cookies/tokens/data；`loading()` 兼容旧格式与 v2；App 登录后 `acer.app` 直接复用 `uid`/`access_token`。
 - 尚未实现：`comment/list`（105001 待解）、账号模块 App provider、消息中心/钱包查询、系统推送、充值/支付、直播主播端。
 

@@ -282,7 +282,7 @@ sign = KSecurity.atlasSign(queryStr)
 
 | 方法 | 路径 | 关键参数 | 备注 |
 | --- | --- | --- | --- |
-| POST | `/rest/app/new-danmaku/list` | `resourceId`、`resourceType`、`enableAdvanced`、`pcursor`、`count`、`sortType`、`asc` | 弹幕列表；匿名探测 `result=0` |
+| POST | `/rest/app/new-danmaku/list` | `resourceId`、`resourceType`、`enableAdvanced`、`pcursor`、`count`、`sortType`、`asc` | 弹幕列表；匿名探测 `result=0`；`resourceId` 需为视频 `videoId`（分 P id，如 `6430725`）、`resourceType=9`，否则返回空列表 |
 | POST | `/rest/app/new-danmaku/add` | `body`、`videoId`、`position`、`mode`、`size`、`color`、`type`、`id`、`subChannelId`、`subChannelName`、`danmakuStyle`、`danmakuImgUrl` | 发弹幕（登录 + 可能人脸核验） |
 | POST | `/rest/app/new-danmaku/poll` | `videoId`、`lastFetchTime`、`resourceTypeId` | 增量拉弹幕 |
 | POST | `/rest/app/new-danmaku/pollByPosition` | `resourceId`、`resourceType`、`lastFetchTime`、`positionFromInclude`、`positionToExclude`、`enableAdvanced` | 按播放位置拉弹幕 |
@@ -445,7 +445,7 @@ App 内直播有两层：`AcFunApiService` 的 `/rest/app/live/*`（13 个路径
 | 3 | GET | `/rest/app/selection` | 无（省略 `mkey`） | 200 | 0 | 1,016,585 字节；返回 `vdata` |
 | 4 | GET | `/rest/app/douga/info` | `dougaId=4741185` | 200 | 0 | 13,571 字节；返回 `title`、`videoList`、`user` 等 |
 | 5 | GET | `/rest/app/search/video` | `keyword=猫`、`requestId=probe-1`、`sortType=1` | 200 | 0 | 193 字节；返回 `pCursor`、`totalNum` 等 |
-| 6 | POST | `/rest/app/new-danmaku/list` | form：`resourceId=4741185`、`resourceType=2`、`count=20` 等 | 200 | 0 | 172 字节；返回 `danmakus`、`pcursor`、`totalCount` 等 |
+| 6 | POST | `/rest/app/new-danmaku/list` | form：`resourceId=6430725`（videoId）、`resourceType=9`、`count=3` | 200 | 0 | 返回 `danmakus`、`pcursor`、`totalCount=592` 等；`4741185/resourceType=2` 时返回空列表 |
 | 7 | POST | `/rest/app/selection/feed` | form：`pcursor`、`count=10` | 200 | 0 | 76,286 字节；返回 `body`、`pcursor` |
 | 8 | POST | `/rest/app/discovery/feed/tags` | form：`pcursor`、`resourceCountPerTag=3` | 200 | 0 | 258,431 字节；返回 `tags`、`pcursor` |
 | 9 | GET | `/rest/app/comment/list` | `sourceId=4741185`、`sourceType=2`、`count=5`、`showHotComments=1` | 200 | 105001 | 32 字节，`error_msg` 为空；换 `sourceId=6430725`（`videoList[0].id`）仍为 105001 |

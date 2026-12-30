@@ -357,8 +357,9 @@ douga = index.get("douga")
 # 首期：匿名只读 P0/P1；方法返回 App 接口原始 JSON
 print(acer.app.nav_bar())
 print(acer.app.selection_feed(count=10))
-print(acer.app.douga_info(4741185))
-print(acer.app.new_danmaku_list(4741185))
+video = acer.app.video(4741185)   # 复用现有 AcVideo
+print(video.title, video.video_list)
+print(acer.app.new_danmaku_list(6430725))  # videoId, resourceType=9
 print(acer.app.search_video('猫'))
 ```
 

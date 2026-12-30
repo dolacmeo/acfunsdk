@@ -1188,15 +1188,16 @@ with Acer() as acer:
 | `selection_feed(pcursor='', count=10, ext_params=None, mkey=None)` | `POST /rest/app/selection/feed` |
 | `discovery_tags(pcursor='', resource_count_per_tag=3)` | `POST /rest/app/discovery/feed/tags` |
 | `douga_info(douga_id, mkey=None, video_id=None)` | `GET /rest/app/douga/info` |
+| `video(douga_id, data=None)` | 复用现有 `AcVideo`：未传 `data` 时调用 `douga_info` 并返回 `AcVideo` 对象 |
 | `search_video(keyword, request_id=None, sort_type=1, channel_id=None, pcursor='', mkey=None, arubamu_id=None)` | `GET /rest/app/search/video` |
-| `new_danmaku_list(resource_id, resource_type=2, enable_advanced=True, pcursor='', count=20, sort_type=1, asc=False)` | `POST /rest/app/new-danmaku/list` |
+| `new_danmaku_list(resource_id, resource_type=9, enable_advanced=True, pcursor='', count=20, sort_type=1, asc=False)` | `POST /rest/app/new-danmaku/list`；`resource_id` 为视频 `videoId`（分 P id），`resource_type=9` |
 
 **P1（匿名只读）**
 
 | 分类 | 方法 |
 | --- | --- |
 | 首页/发现 | `discovery_resources`、`tag_feed`、`feed_profile`、`feed_hot_bangumi`、`feed_related_general`、`feed_square`、`tag_recommend`、`tag_categories`、`tag_resources`、`operations` |
-| 频道/文章 | `channel_all`、`channel_second_level`、`channel_resources`、`article_channel_home`、`article_channel_search`、`article_channel_reco`、`article_info` |
+| 频道/文章 | `channel_all`、`channel_second_level`、`channel_resources`、`article_channel_home`、`article_channel_search`、`article_channel_reco`、`article_info`（`ac` 前缀会自动剥离） |
 | 视频/播放 | `play_m3u8_v2`、`play_mp4` |
 | 弹幕 | `new_danmaku_poll`、`new_danmaku_poll_by_position`、`new_danmaku_preload` |
 | 番剧 | `new_bangumi_detail`、`new_bangumi_list`、`new_bangumi_index`、`new_bangumi_item_list`、`new_bangumi_schedule` |

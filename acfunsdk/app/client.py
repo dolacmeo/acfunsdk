@@ -7,6 +7,7 @@ import uuid
 from typing import Any, Iterable
 
 from ..exceptions import AcExploded, WabbyWabbo
+from ..page.video import AcVideo
 from ..source import AcSource
 
 __author__ = 'dolacmeo'
@@ -251,6 +252,11 @@ class AcApp:
             'videoId': None if video_id is None else str(video_id),
         })
 
+    def video(self, douga_id: str | int, data: dict | None = None) -> AcVideo:
+        """返回复用现有 ``AcVideo`` 的 App 视频对象（data 可传入已获取的 douga/info 响应）。"""
+        payload = data if data is not None else self.douga_info(douga_id)
+        return AcVideo(self.acer, douga_id, payload)
+
     def play_m3u8_v2(self, video_id: int, resource_id: int, resource_type: int = 2,
                      mkey: str | None = None) -> dict:
         """App HLS 播放信息：GET /rest/app/play/playInfo/m3u8V2。"""
@@ -268,10 +274,13 @@ class AcApp:
         })
 
     # ---- 弹幕只读 ----
-    def new_danmaku_list(self, resource_id: int, resource_type: int = 2,
+    def new_danmaku_list(self, resource_id: int, resource_type: int = 9,
                          enable_advanced: bool = True, pcursor: str = '', count: int = 20,
                          sort_type: int = 1, asc: bool = False) -> dict:
-        """App 弹幕列表：POST /rest/app/new-danmaku/list（表单）。"""
+        """App 弹幕列表：POST /rest/app/new-danmaku/list（表单）。
+
+        resource_id 为视频 videoId（分 P id，不是 dougaId）；resource_type 默认 9。
+        """
         return self._request('POST', '/rest/app/new-danmaku/list', data={
             'resourceId': resource_id, 'resourceType': resource_type,
             'enableAdvanced': enable_advanced, 'pcursor': pcursor, 'count': count,
@@ -279,14 +288,14 @@ class AcApp:
         })
 
     def new_danmaku_poll(self, video_id: str | int, last_fetch_time: int = 0,
-                         resource_type_id: int = 2) -> dict:
+                         resource_type_id: int = 9) -> dict:
         """增量拉弹幕：POST /rest/app/new-danmaku/poll（表单）。"""
         return self._request('POST', '/rest/app/new-danmaku/poll', data={
             'videoId': str(video_id), 'lastFetchTime': last_fetch_time,
             'resourceTypeId': resource_type_id,
         })
 
-    def new_danmaku_poll_by_position(self, resource_id: int, resource_type: int = 2,
+    def new_danmaku_poll_by_position(self, resource_id: int, resource_type: int = 9,
                                      last_fetch_time: int = 0, position_from: int = 0,
                                      position_to: int = 0, enable_advanced: bool = True) -> dict:
         """按播放位置拉弹幕：POST /rest/app/new-danmaku/pollByPosition（表单）。"""
@@ -333,7 +342,9 @@ class AcApp:
         return self._request('POST', '/rest/app/new-bangumi/schedule')
 
     def article_info(self, article_id: str | int) -> dict:
-        """文章信息：GET /rest/app/article/info。"""
+        """文章信息：GET /rest/app/article/info；article_id 支持纯数字或 ac 前缀。"""
+        if isinstance(article_id, str) and article_id.startswith('ac'):
+            article_id = article_id[2:]
         return self._request('GET', '/rest/app/article/info', params={'articleId': str(article_id)})
 
     def article_channel_home(self) -> dict:

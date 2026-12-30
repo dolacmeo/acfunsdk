@@ -465,7 +465,7 @@ acer.close()
 
 - 数据契约：`docs/saver-data-contract.md`（`schema: 1`）；资料库位于 `<save_root>/data/`，媒体位于 `<save_root>/<type>/<id>/`。
 - 本地只读服务：`/data/*` JSON、`/media/<path>` 媒体（支持 Range）、SPA 回退；只监听 `127.0.0.1`。
-- CLI：`python -m acfunsdk.saver download <url> --root <dir>`、`serve <root> --web-path <dist>`、`migrate <old> <new>`、`record-live`、`log-danmaku`、`rebuild-index`、`verify`、`sync-web`。
+- CLI：`python -m acfunsdk.saver download <url> --root <dir>`、`serve <root> --web-path <dist>`、`migrate <old> <new>`、`record-live`、`log-danmaku`、`rebuild-index`、`verify`、`sync-web`、`backfill-avatars`、`backfill-danmaku`（按 `parts[].id` 重拉弹幕并保留 `type`/`advanced`，0 条保留原文件、幂等、支持 `--dry-run/--limit/--json`）。
 - 前端：独立项目 `acsaver-ui`（Vite + Vue 3 + TS）；旧 `acsaver` 仓库不再改造。
 
 ## 异步

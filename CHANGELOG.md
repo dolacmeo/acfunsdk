@@ -13,6 +13,8 @@
 - 新增数据契约文档 `docs/saver-data-contract.md`、JSON Schema 与契约 fixture/测试。
 - 新增 `AcUp.save_all()`；`Acer(saver_path=...)`、`acer.saver` 懒加载属性与 `acsaver_path`/`acer.acsaver` 兼容别名。
 - 新增 `acsaver-ui` 独立前端项目（新仓库，Vite + Vue 3 + TypeScript）；旧 `dolaCmeo/acsaver` 仓库不再改造。
+- 弹幕契约保留高级弹幕：`danmaku_to_contract` 输出 `type`（`danmakuType` 0 普通 / 1 高级），并在 `danmakuType=1` 且 `advancedDanmakuExtData` 可解析为对象时输出 `advanced`；同步 `docs/saver-contract/schemas/danmaku.schema.json` 与 fixture。
+- 新增 `python -m acfunsdk.saver backfill-danmaku <root> [--dry-run] [--limit N] [--type all|video|bangumi] [--json]`：扫描 `data/{video,bangumi}/*.json` 的 parts，用保存的 `parts[].id` 重拉弹幕并写回契约 JSON（含高级字段），接口 0 条/失败保留原文件并汇总 warning，内容一致不写盘（幂等）。
 
 ### Changed
 

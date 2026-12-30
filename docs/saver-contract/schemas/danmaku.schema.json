@@ -59,6 +59,18 @@
           },
           "text": {
             "type": "string"
+          },
+          "type": {
+            "enum": [
+              0,
+              1
+            ],
+            "default": 0,
+            "description": "0=普通弹幕，1=高级弹幕"
+          },
+          "advanced": {
+            "type": "object",
+            "description": "高级弹幕扩展数据（danmakuType=1 且 advancedDanmakuExtData 可解析为对象时保留）"
           }
         }
       }

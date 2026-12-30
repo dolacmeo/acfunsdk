@@ -2,6 +2,7 @@
 """媒体下载、ffmpeg/HLS、弹幕转换与场景图生成。"""
 from __future__ import annotations
 
+import json
 import mimetypes
 import os
 import shutil
@@ -193,19 +194,41 @@ def danmaku_to_contract(raw_list: list | None) -> list[dict]:
             mode = int(item.get("mode", 1) or 1)
             color = int(item.get("color", 16777215) or 16777215)
             size = int(item.get("size", 25) or 25)
+            danmaku_type = int(item.get("danmakuType", 0) or 0)
         except (TypeError, ValueError):
             continue
+        if danmaku_type not in (0, 1):
+            danmaku_type = 0
         text = item.get("body", item.get("text", ""))
         if text is None:
             text = ""
-        out.append({
+        entry: dict = {
             "time_ms": time_ms,
             "mode": mode,
             "color": color,
             "size": size,
             "text": str(text),
-        })
+            "type": danmaku_type,
+        }
+        if danmaku_type == 1:
+            advanced = _parse_advanced(item.get("advancedDanmakuExtData"))
+            if advanced is not None:
+                entry["advanced"] = advanced
+        out.append(entry)
     return out
+
+
+def _parse_advanced(raw: object) -> dict | None:
+    """解析高级弹幕扩展数据：接受非空 JSON 字符串或 dict，其余（含 "{}"）返回 None。"""
+    if isinstance(raw, dict):
+        return raw if raw else None
+    if isinstance(raw, str) and raw.strip():
+        try:
+            parsed = json.loads(raw)
+        except (TypeError, ValueError):
+            return None
+        return parsed if isinstance(parsed, dict) and parsed else None
+    return None
 
 
 def _quality_score(q: dict) -> tuple[int, int]:

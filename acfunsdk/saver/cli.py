@@ -211,6 +211,21 @@ def _cmd_backfill_avatars(args) -> int:
             acer.close()
 
 
+def _cmd_backfill_danmaku(args) -> int:
+    from .danmaku_backfill import BACKFILL_TYPES, backfill_danmaku
+    acer = None if args.dry_run else _make_acer(args)
+    types = BACKFILL_TYPES if args.type == "all" else (args.type,)
+    try:
+        report = backfill_danmaku(
+            args.root, acer=acer, dry_run=args.dry_run, limit=args.limit, types=types,
+        )
+        _emit(report, args.json)
+        return 0 if report.get("ok") else 1
+    finally:
+        if acer is not None:
+            acer.close()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m acfunsdk.saver")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -295,6 +310,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true")
     _add_acer_args(p)
     p.set_defaults(func=_cmd_backfill_avatars)
+
+    p = sub.add_parser("backfill-danmaku", help="为已有资料库回填视频/番剧弹幕（含高级弹幕字段）")
+    p.add_argument("root")
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--limit", type=int, default=None)
+    p.add_argument("--type", choices=["all", "video", "bangumi"], default="all")
+    p.add_argument("--json", action="store_true")
+    _add_acer_args(p)
+    p.set_defaults(func=_cmd_backfill_danmaku)
     return parser
 
 

@@ -35,7 +35,7 @@
 ## 评论 / 弹幕
 
 - 评论文件 `data/<type>/<id>.comments.json`：`schema/type/id/total/hot[]/root[]/sub{parentId: []}`；单条评论 `{id,parent_id,user{uid,name,avatar},content,html,time,like_count,reply_count}`。
-- 弹幕文件 `data/<type>/<id>.<part>.danmaku.json`：`schema/type/id/part/items[]`；条目 `{time_ms,mode,color,size,text}`；live 弹幕 `part` 为 session_id 字符串。
+- 弹幕文件 `data/<type>/<id>.<part>.danmaku.json`：`schema/type/id/part/items[]`；条目 `{time_ms,mode,color,size,text,type?}`；`type` 可选，`0`=普通弹幕（默认）、`1`=高级弹幕；高级弹幕可带 `advanced` 对象（来自 `advancedDanmakuExtData`，含 `content/contentType/startTime/durationTime/zIndex/anchor/wordStyle/animationFrames/rotate/scale`）。live 弹幕 `part` 为 session_id 字符串。
 
 ## HTML 消毒
 

@@ -115,8 +115,8 @@ Acer(*, timeout=10, follow_redirects=True, proxy=None, trust_env=True,
 | --- | --- | --- |
 | `get(url_str: str, title=None)` | 页面对象 \| `None` | 等价于 `self.acfun.get(url_str, title)`，按 URL 路由 |
 | `async get_async(url_str: str, title=None)` | 页面对象 \| `None` | `await asyncio.to_thread(self.get, url_str, title)` |
-| `login(username, password, key=None, captcha=None, *, mode: Literal['web', 'app'] = 'web')` | `bool` | 统一账号密码登录入口；`mode='web'` 走 Web 登录并保持旧 Cookie 文件格式，`mode='app'` 走 `/rest/app/login/signin` 并以 v2 结构保存 cookies/tokens/data；成功后设置 `is_logined=True`、`login_mode` 并拉取个人信息/令牌；`key`/`captcha` 用于验证码流程 |
-| `loading(username)` | `None` | 从 `<cookie_dir>/<username>.cookies` 读取 Cookie 并恢复登录态；兼容旧版平铺 Cookie 与 App v2 结构；文件不存在抛 `FileNotFoundError`，格式错误抛 `WabbyWabbo` |
+| `login(username, password, key=None, captcha=None, *, mode: Literal['web', 'app'] = 'web')` | `bool` | 统一账号密码登录入口；`mode='web'` 走 Web 登录并保持旧 Cookie 文件格式，`mode='app'` 走 `/rest/app/login/signin`（自动携带 App 公共 query/headers）并以 v2 结构保存 cookies/tokens/data；成功后设置 `is_logined=True`、`login_mode` 并拉取个人信息/令牌；登录中途失败会回滚登录状态；Web 的 `app` 页或 `personalInfo` 返回 403 时回退到 App 个人资料；单个账号模块初始化失败不阻断登录；`key`/`captcha` 用于验证码流程 |
+| `loading(username)` | `None` | 从 `<cookie_dir>/<username>.cookies` 读取 Cookie 并恢复登录态；兼容旧版平铺 Cookie 与 App v2 结构（`mode`/`did`/`cookies`/`tokens`/`data`）；文件不存在抛 `FileNotFoundError`，格式错误抛 `WabbyWabbo` |
 | `logout()` | `bool` | 按当前 `login_mode` 请求退出接口（异常被忽略），关闭旧 client 并重建，清空 `is_logined`、`data`、`tokens`、账号模块并重建 `acfun` |
 | `close()` | `None` | 关闭底层 `httpx.Client` |
 | `signin()` | `bool` | **需登录**；每日签到；`data.get('signIn') is True` 时直接返回 `True`，否则以接口 `result == 0` 为成功 |
@@ -133,7 +133,7 @@ Acer(*, timeout=10, follow_redirects=True, proxy=None, trust_env=True,
 
 - `_request(method: str, url: str, **kwargs) -> httpx.Response`：统一请求入口；仅 GET 使用 `retries`，对 `TimeoutException`、`ConnectError`、`HTTPError` 以及 GET 的 5xx/429 重试（退避 `min(0.5 * (attempt + 1), 2.0)` 秒；429 优先按 `Retry-After`，上限 10 秒）；重试耗尽后分别抛出 `AcExploded('网络请求超时: ...')`、`AcExploded('网络连接失败: ...')` 或 `AcExploded('网络请求失败: ...')`，并带 `url`。
 - `_from_parts(cls, client, *, did=None, tokens=None, config=None) -> Acer`：用已有 client/did/tokens 构造 Acer，不发网络请求（`AsyncAcer` 的同步 facade 使用）。
-- `_get_personal()`：获取 `did`、token、个人信息并初始化账号模块（`auto_signin=True` 时调用 `signin()`）。
+- `_get_personal()`：获取 `did`、token、个人信息并初始化账号模块（`auto_signin=True` 时调用 `signin()`）；Web 的 `app` 页或 `personalInfo` 返回 403 时跳过/回退到 App 个人资料，单个账号模块初始化失败只记录警告。
 - `_build_client()`、`_cookie_path(username)`、`_like(on_off, otype, oid)`、`__enter__` / `__exit__`（上下文管理器，退出调用 `close()`）。
 
 ```python
@@ -181,6 +181,7 @@ AsyncAcer(*, timeout=10, follow_redirects=True, proxy=None, trust_env=True,
 | `async close()` | `None` | 若已构造同步 facade 则关闭之，并 `await client.aclose()` |
 | `async get_async(url_str, title=None)` | 页面对象 \| `None` | `get()` 的别名，保留用于迁移 |
 | `acfun`（property） | `AcFun` | 返回同步 `AcFun` 工厂（通过 `_build_sync_acer()` 复用当前 Cookie/did/tokens） |
+| `app`（property） | `AcApp` | 返回同步 facade 的 `AcApp`；同步 client 透传 `transport`，并刷新已缓存 facade 的 did/tokens/cookies |
 
 **上下文管理与内部方法**：`async __aenter__()` 返回 `self`；`async __aexit__(*exc)` 调用 `close()` 并返回 `False`；`async _ensure_init()` 完成首次初始化并校验 app 页状态码（非 200 抛 `AcExploded`）与 token `result`（非 0 抛 `WabbyWabbo`）；`_build_sync_acer()` / `async _sync_acer()` 构造或返回同步 facade。
 

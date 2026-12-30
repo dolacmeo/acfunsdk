@@ -441,7 +441,8 @@ acer.logout()
 ```
 
 - `login(username, password, key=None, captcha=None, *, mode='web') -> bool`：统一登录入口；`mode='web'` 走 Web 登录，`mode='app'` 走 App 登录，两者共享同一个 `Acer` 会话与 `acer.app`；登录成功返回 `True`，并保存到 `cookie_dir`（默认当前工作目录，目录不存在会自动创建）；`key` / `captcha` 用于可选验证码流程。
-- `login_mode`：当前会话模式（`web` / `app` / `visitor`）；App 登录使用 v2 Cookie 文件结构，`loading()` 兼容旧版平铺 Cookie 与 v2 结构。
+- `login_mode`：当前会话模式（`web` / `app` / `visitor`）；App 登录使用 v2 Cookie 文件结构（含 `mode`/`did`/`cookies`/`tokens`/`data`），`loading()` 兼容旧版平铺 Cookie 与 v2 结构。
+- 登录健壮性：App 登录/令牌/退出请求自动携带 App 公共 query/headers；登录中途失败会回滚 `is_logined`/`login_mode`/`did`/`tokens`/`data`/cookies/账号模块；Web 的 `app` 页或 `personalInfo` 返回 403 时回退到 App 个人资料；单个账号模块初始化失败不阻断登录。
 - `loading(username)`：从 `<cookie_dir>/<username>.cookies` 读取 Cookie 并恢复登录态；文件不存在抛 `FileNotFoundError`，格式错误抛 `WabbyWabbo`。
 - 实例化时若同时提供 `loading` 与 `username`/`password`，优先使用 `loading`。
 - 其他账号接口：`signin()`、`acoin()`、`setup_signature(text)`、`throw_banana(rtype, rid, count)`、`like_add(otype, oid)`、`like_delete(otype, oid)`、`history(page=1, limit=10, obj=False)`、`history_del_all(rtype="")`。

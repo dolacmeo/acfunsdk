@@ -1205,6 +1205,16 @@ with Acer() as acer:
 | 搜索 | `search_complex`、`search_user`、`search_article`、`search_bgm`、`search_album`、`search_tag`、`search_suggest`、`search_recommend_resource` |
 | 直播观看 | `live_info`、`live_tab_list`、`live_channel`、`live_schedule_list` |
 
+**登录态查询（P2，需登录）**
+
+| 分类 | 方法 |
+| --- | --- |
+| 用户/消息 | `personal_info`、`message_load(type=1, pcursor='')`、`message_clear`、`message_config(mkey=None)`、`clock(access_token=None)` |
+| 历史/稍后再看 | `history_list(pcursor='', resource_types=None)`、`later_list(pcursor='', count=20)` |
+| 任务/标签 | `task_panel`、`task_completion`、`tag_stow_list(pcursor='', count=20)` |
+| 钱包查询 | `wallet_balance`、`wallet_coupons`、`wallet_coupon_records(status=0, pcursor='')`、`wallet_pay_records(type=0, pcursor='')`、`wallet_deposit_products`、`wallet_deposit_gifts`、`wallet_reward_card_info(resource_id, resource_type=2, position='')` |
+| 关注/追番 feed | `favorite_bangumi_feed(...)`、`follow_feed(...)`、`follow_douga_feed(...)` |
+
 其他：
 
 - `raw(method, path, params=None, data=None, check=True)`：直接调用尚未封装的 App 接口，`path` 必须以 `/` 开头。

@@ -6,7 +6,7 @@ import time
 import uuid
 from typing import Any, Iterable
 
-from ..exceptions import AcExploded, WabbyWabbo
+from ..exceptions import AcExploded, WabbyWabbo, need_login
 from ..page.video import AcVideo
 from ..source import AcSource
 
@@ -108,10 +108,13 @@ class AcApp:
         for key, value in data.items():
             if value is None:
                 continue
-            if isinstance(value, bool):
+            if isinstance(value, (list, tuple)):
+                result[key] = [
+                    'true' if item is True else 'false' if item is False else item
+                    for item in value if item is not None
+                ]
+            elif isinstance(value, bool):
                 result[key] = 'true' if value else 'false'
-            elif isinstance(value, (list, tuple)):
-                result[key] = ','.join(str(item) for item in value)
             else:
                 result[key] = value
         return result
@@ -487,6 +490,130 @@ class AcApp:
         """运营位/活动：POST /rest/app/operation/getOperations（表单）。"""
         return self._request('POST', '/rest/app/operation/getOperations', data={
             'pcursor': pcursor, 'limit': limit,
+        })
+
+    # ---- 登录态查询（P2）----
+    @need_login
+    def personal_info(self) -> dict:
+        """当前登录用户信息：GET /rest/app/user/personalInfo（需登录）。"""
+        return self._request('GET', '/rest/app/user/personalInfo')
+
+    @need_login
+    def message_load(self, type: int = 1, pcursor: str = '') -> dict:
+        """App 消息中心列表：GET /rest/app/notify/load（需登录）。"""
+        return self._request('GET', '/rest/app/notify/load', params={'type': type, 'pCursor': pcursor})
+
+    @need_login
+    def message_clear(self) -> dict:
+        """清空 App 消息中心：GET /rest/app/notify/clear（需登录）。"""
+        return self._request('GET', '/rest/app/notify/clear')
+
+    @need_login
+    def message_config(self, mkey: str | None = None) -> dict:
+        """消息配置：GET /rest/app/notify/getMessageConfig（需登录）。"""
+        return self._request('GET', '/rest/app/notify/getMessageConfig', params={'mkey': mkey})
+
+    @need_login
+    def clock(self, access_token: str | None = None) -> dict:
+        """未读/消息时钟：GET /rest/app/clock/r（需登录）。"""
+        return self._request('GET', '/rest/app/clock/r', params={'access_token': access_token})
+
+    @need_login
+    def history_list(self, pcursor: str = '', resource_types: Iterable[int] | None = None) -> dict:
+        """App 浏览历史：POST /rest/app/browse/history/list（需登录）。"""
+        return self._request('POST', '/rest/app/browse/history/list', data={
+            'pcursor': pcursor,
+            'resourceTypes': list(resource_types) if resource_types is not None else None,
+        })
+
+    @need_login
+    def later_list(self, pcursor: str = '', count: int = 20) -> dict:
+        """稍后再看列表：POST /rest/app/waitingList?pcursor=...&count=...（需登录）。"""
+        return self._request('POST', '/rest/app/waitingList', params={'pcursor': pcursor, 'count': count})
+
+    @need_login
+    def task_panel(self) -> dict:
+        """任务面板：GET /rest/app/task/taskPanel（需登录）。"""
+        return self._request('GET', '/rest/app/task/taskPanel')
+
+    @need_login
+    def task_completion(self) -> dict:
+        """任务完成状态：GET /rest/app/task/taskCompletionStatus（需登录）。"""
+        return self._request('GET', '/rest/app/task/taskCompletionStatus')
+
+    @need_login
+    def tag_stow_list(self, pcursor: str = '', count: int = 20) -> dict:
+        """我关注的话题/标签：GET /rest/app/user/getStowTagList（需登录）。"""
+        return self._request('GET', '/rest/app/user/getStowTagList', params={'pcursor': pcursor, 'count': count})
+
+    @need_login
+    def wallet_balance(self) -> dict:
+        """钱包余额：POST /rest/app/pay/wallet/balance（需登录）。"""
+        return self._request('POST', '/rest/app/pay/wallet/balance')
+
+    @need_login
+    def wallet_coupons(self) -> dict:
+        """我的优惠券：GET /rest/app/pay/coupon/userCoupons（需登录）。"""
+        return self._request('GET', '/rest/app/pay/coupon/userCoupons')
+
+    @need_login
+    def wallet_coupon_records(self, status: int = 0, pcursor: str = '') -> dict:
+        """优惠券记录：GET /rest/app/pay/coupon/userCouponRecords（需登录）。"""
+        return self._request('GET', '/rest/app/pay/coupon/userCouponRecords', params={
+            'status': status, 'pcursor': pcursor,
+        })
+
+    @need_login
+    def wallet_pay_records(self, type: int = 0, pcursor: str = '') -> dict:
+        """支付记录：GET /rest/app/pay/coupon/payRecords（需登录）。"""
+        return self._request('GET', '/rest/app/pay/coupon/payRecords', params={'type': type, 'pcursor': pcursor})
+
+    @need_login
+    def wallet_deposit_products(self) -> dict:
+        """押金商品：GET /rest/app/pay/deposit/products（需登录）。"""
+        return self._request('GET', '/rest/app/pay/deposit/products')
+
+    @need_login
+    def wallet_deposit_gifts(self) -> dict:
+        """押金礼包：GET /rest/app/pay/deposit/giftsShow（需登录）。"""
+        return self._request('GET', '/rest/app/pay/deposit/giftsShow')
+
+    @need_login
+    def wallet_reward_card_info(self, resource_id: str | int, resource_type: int = 2,
+                                position: str = '') -> dict:
+        """打赏卡片信息：POST /rest/app/pay/reward/resource/cardInfo（需登录）。"""
+        return self._request('POST', '/rest/app/pay/reward/resource/cardInfo', data={
+            'resourceId': str(resource_id), 'resourceType': resource_type, 'position': position,
+        })
+
+    @need_login
+    def favorite_bangumi_feed(self, pcursor: str = '', count: int = 10,
+                              access_token: str | None = None) -> dict:
+        """收藏/追番 feed：GET /rest/app/feed/favorite/bangumi（需登录）。"""
+        return self._request('GET', '/rest/app/feed/favorite/bangumi', params={
+            'pcursor': pcursor, 'count': count, 'access_token': access_token,
+        })
+
+    @need_login
+    def follow_feed(self, pcursor: str = '', count: int = 10,
+                    resource_types: Iterable[int] | None = None,
+                    follow_types: Iterable[int] | None = None,
+                    repost_types: Iterable[int] | None = None,
+                    mkey: str | None = None) -> dict:
+        """关注动态 feed：GET /rest/app/feed/followFeedV2（需登录）。"""
+        return self._request('GET', '/rest/app/feed/followFeedV2', params={
+            'pcursor': pcursor, 'count': count, 'mkey': mkey,
+            'resourceTypes': list(resource_types) if resource_types is not None else None,
+            'followTypes': list(follow_types) if follow_types is not None else None,
+            'repostTypes': list(repost_types) if repost_types is not None else None,
+        })
+
+    @need_login
+    def follow_douga_feed(self, pcursor: str = '', count: int = 10,
+                          mkey: str | None = None) -> dict:
+        """关注视频 feed：GET /rest/app/feed/followDougaFeed（需登录）。"""
+        return self._request('GET', '/rest/app/feed/followDougaFeed', params={
+            'pcursor': pcursor, 'count': count, 'mkey': mkey,
         })
 
     def raw(self, method: str, path: str, *, params: dict[str, Any] | None = None,

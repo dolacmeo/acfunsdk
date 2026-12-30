@@ -9,7 +9,7 @@ import pytest
 
 from acfunsdk import Acer
 from acfunsdk.app import AcApp
-from acfunsdk.exceptions import AcExploded, WabbyWabbo
+from acfunsdk.exceptions import AcExploded, NotInCar, WabbyWabbo
 
 
 def make_acer(handler=None, **config):
@@ -179,6 +179,63 @@ def test_app_module_export():
     import acfunsdk.app as app_module
     assert app_module.AcApp is AcApp
     assert app_module.APP_VERSION == '7.11.0.1334'
+
+def test_app_login_queries_and_list_encoding():
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(200, json={'result': 0, 'ok': True})
+
+    calls = []
+    acer, _ = make_acer(handler)
+    acer.is_logined = True
+    acer.data = {'userId': 42, 'userName': 'u'}
+    acer.tokens = {'access_token': 'tok'}
+    try:
+        anon, _ = make_acer()
+        try:
+            with pytest.raises(NotInCar):
+                anon.app.message_load()
+        finally:
+            anon.close()
+        assert acer.app.personal_info()['result'] == 0
+        assert acer.app.message_load(type=2, pcursor='p')['result'] == 0
+        assert acer.app.message_clear()['result'] == 0
+        assert acer.app.message_config(mkey='mk')['result'] == 0
+        assert acer.app.clock()['result'] == 0
+        assert acer.app.history_list(pcursor='p', resource_types=[1, 2])['result'] == 0
+        assert acer.app.later_list(pcursor='p', count=5)['result'] == 0
+        assert acer.app.task_panel()['result'] == 0
+        assert acer.app.task_completion()['result'] == 0
+        assert acer.app.tag_stow_list(pcursor='p', count=5)['result'] == 0
+        assert acer.app.wallet_balance()['result'] == 0
+        assert acer.app.wallet_coupons()['result'] == 0
+        assert acer.app.wallet_coupon_records(status=1, pcursor='p')['result'] == 0
+        assert acer.app.wallet_pay_records(type=1, pcursor='p')['result'] == 0
+        assert acer.app.wallet_deposit_products()['result'] == 0
+        assert acer.app.wallet_deposit_gifts()['result'] == 0
+        assert acer.app.wallet_reward_card_info(4741185, position='p')['result'] == 0
+        assert acer.app.favorite_bangumi_feed(pcursor='p', count=5)['result'] == 0
+        assert acer.app.follow_feed(pcursor='p', count=5, resource_types=[2, 3], follow_types=[1])['result'] == 0
+        assert acer.app.follow_douga_feed(pcursor='p', count=5)['result'] == 0
+    finally:
+        acer.close()
+
+    by_path = {req.url.path: req for req in calls}
+    assert by_path['/rest/app/user/personalInfo'].method == 'GET'
+    req = by_path['/rest/app/notify/load']
+    assert req.url.params['type'] == '2' and req.url.params['pCursor'] == 'p'
+    assert by_path['/rest/app/notify/getMessageConfig'].url.params['mkey'] == 'mk'
+    hist = by_path['/rest/app/browse/history/list']
+    assert hist.method == 'POST'
+    assert parse_qs(hist.content.decode('utf-8'))['resourceTypes'] == ['1', '2']
+    later = by_path['/rest/app/waitingList']
+    assert later.method == 'POST' and later.url.params['count'] == '5'
+    assert by_path['/rest/app/pay/wallet/balance'].method == 'POST'
+    assert by_path['/rest/app/pay/coupon/userCoupons'].method == 'GET'
+    assert by_path['/rest/app/pay/reward/resource/cardInfo'].method == 'POST'
+    follow = by_path['/rest/app/feed/followFeedV2']
+    assert follow.url.params.get_list('resourceTypes') == ['2', '3']
+    assert follow.url.params.get_list('followTypes') == ['1']
 
 
 def test_app_video_adapter_and_article_id():

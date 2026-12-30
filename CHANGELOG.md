@@ -11,7 +11,8 @@
 
 - 新增 `acfunsdk.app.AcApp`（`acer.app`），首期封装匿名只读 P0/P1 App 接口（导航、精选/发现、频道/标签、视频详情/播放信息、弹幕列表/轮询、搜索、排行、番剧、文章、用户、直播基础信息等 53 个方法 + `raw()`）；`acfunsdk/app` 现已纳入 wheel 与 sdist。
 - 统一登录入口：`Acer.login(..., mode='app')`；App 模式调用 `/rest/app/login/signin` 与 `/rest/app/token/get`，以 v2 Cookie 文件结构保存 cookies/tokens/data；`loading()` 兼容旧版平铺 Cookie 与 v2 结构；`Acer.login_mode` 记录当前模式。
-- 新增 `tests/test_app_offline.py`、`tests/test_app_login_offline.py`，离线测试增至 240 项；新增 App 功能目录与凭证/推送/钱包分析文档。
+- 新增 `tests/test_app_offline.py`、`tests/test_app_login_offline.py`，离线测试增至 241 项；新增 App 功能目录与凭证/推送/钱包分析文档。
+- 新增登录态 App 只读查询：个人资料、消息中心（读取/清空/配置）、时钟、历史、稍后再看、任务面板/完成状态、关注标签、钱包查询全集（余额/优惠券/券记录/支付记录/押金商品/礼包/打赏卡片信息）、追番/关注 feed。
 - 新增 `AcApp.video(douga_id)`：把 App `douga/info` 响应适配到现有 `AcVideo`（标题/封面/计数/分 P/UP）；`article_info` 自动剥离 `ac` 前缀；修正 `new_danmaku_list` 默认参数为 `resource_type=9`（`resourceId` 需为视频 `videoId`）。
 
 ### Fixed

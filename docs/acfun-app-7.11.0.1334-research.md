@@ -239,7 +239,7 @@ sign = KSecurity.atlasSign(queryStr)
 | 排行 / 榜单 | 6 | `rank/channel`、`rank/hot`、`rank/banana`、`rank/youngStar` |
 | 上传 / 投稿 | 6 | `upload/ali/getToken`、`upload/ali/uploadFinish`、`article/contribute`、`article/update` |
 | 标签 | 4 | `tag/feed`、`tag/getResourceFeed`、`tag/getCategoryList`、`tag/getRecommendList` |
-| 追番 / 预约 | 3 | `waitingList`、`addWaiting`、`cancelWaiting` |
+| 稍后再看 | 3 | `waitingList`、`addWaiting`、`cancelWaiting`（`LaterPageList`/`LaterContentManager` 使用） |
 | 创作 / 弹幕管理 | 3 | `manage/getVideoList`、`manage/getDougaList`、`manage/searchDanmaku` |
 | 日志 / 埋点 | 2 | `log/action`、`/rest/log/common/collect` |
 | 文章 | 1 | `article/info` |

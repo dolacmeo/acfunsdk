@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "type": "video",
+  "id": "4741185",
+  "total": 2,
+  "hot": [],
+  "root": [
+    {
+      "id": "1",
+      "parent_id": null,
+      "user": {
+        "uid": 1,
+        "name": "用户1",
+        "avatar": null
+      },
+      "content": "评论",
+      "time": 1790000000,
+      "like_count": 0,
+      "reply_count": 1
+    }
+  ],
+  "sub": {
+    "1": [
+      {
+        "id": "2",
+        "parent_id": "1",
+        "user": {
+          "uid": 2,
+          "name": "用户2",
+          "avatar": null
+        },
+        "content": "回复",
+        "html": "<p>回复</p>",
+        "time": 1790000001,
+        "like_count": 0,
+        "reply_count": 0
+      }
+    ]
+  }
+}

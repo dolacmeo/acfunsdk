@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Saver detail: member",
+  "type": "object",
+  "required": [
+    "schema",
+    "type",
+    "id",
+    "saved_at",
+    "title",
+    "url",
+    "status",
+    "raw",
+    "comments",
+    "up",
+    "cover",
+    "members",
+    "member",
+    "contributions"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "id": {
+      "type": "string"
+    },
+    "saved_at": {
+      "type": "integer"
+    },
+    "title": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "partial"
+      ]
+    },
+    "raw": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "comments": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "up": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "uid",
+            "name"
+          ],
+          "properties": {
+            "uid": {
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "name": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "cover": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "members": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "name",
+          "avatar"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "type": {
+      "const": "member"
+    },
+    "member": {
+      "type": "object",
+      "required": [
+        "uid",
+        "name",
+        "avatar",
+        "signature",
+        "profile"
+      ],
+      "properties": {
+        "uid": {
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "avatar": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "signature": {
+          "type": "string"
+        },
+        "profile": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "contributions": {
+      "type": "object",
+      "required": [
+        "video",
+        "article",
+        "album",
+        "complete"
+      ],
+      "properties": {
+        "video": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "title",
+              "cover",
+              "url"
+            ]
+          }
+        },
+        "article": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "title",
+              "cover",
+              "url"
+            ]
+          }
+        },
+        "album": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "title",
+              "cover",
+              "url"
+            ]
+          }
+        },
+        "complete": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

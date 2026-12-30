@@ -45,7 +45,7 @@
 ### 2. 内容解析与路由
 
 - `AcFun.get()` 覆盖：视频、文章、合辑、番剧、UP 主、动态、直播、分享链接、涂鸦（9 类内容）以及首页、直播首页、搜索、排行榜、番剧列表、频道（6 类页面），全部返回预期对象。
-- 视频：标题/播放/点赞/收藏/投蕉/分享/评论数/创建时间/二维码/移动端链接与二维码；`video_list`、`recommends`、`AcChannel`、`VideoItem.quality`、`m3u8_url`（清晰度字典与 `(url, backups)` 元组，HLS 地址 HTTP 200）、`scenes`、`hotspot`、`loading`、`play()` 默认播放器解析/缺文件报错、`save_all` 无 acsaver 报错。
+- 视频：标题/播放/点赞/收藏/投蕉/分享/评论数/创建时间/二维码/移动端链接与二维码；`video_list`、`recommends`、`AcChannel`、`VideoItem.quality`、`m3u8_url`（清晰度字典与 `(url, backups)` 元组，HLS 地址 HTTP 200）、`scenes`、`hotspot`、`loading`、`play()` 默认播放器解析/缺文件报错、`save_all` 未配置保存目录抛 `RuntimeError`（内置 saver）。
 - 文章：标题/标签/正文/封面/推荐/`AcWen`/`AcChannel`。
 - 番剧：标题/封面/`cover_image`/各项计数/`bangumi_data`/`bangumi_list`/`episode_data`/`season`/`get_part_list`（42 集）/`video(0)`。
 - 合辑：`info`/计数/标题/封面/UP 信息/`up()`/`list()`。
@@ -137,7 +137,7 @@
 - **弹幕保护**：`danmaku_protect` 仅 UP 主自有视频可调整弹幕级别；测试账号无投稿，按用户要求不再测试（不计为失败）。
 - **未实际提交的写操作**：举报（直播主播/观众、评论/弹幕/内容举报）与意见反馈未提交，避免产生虚假举报/反馈；`liveup.report_host/report_audience` 仅验证码表与非法 code 抛 `ValueError`，`AcReport.submit/feedback` 的参数校验由离线测试覆盖。
 - **播放器**：`LiveItem.play()`/`VideoItem.play()` 已改为 `player_path` 可选；省略时使用系统默认播放器（Windows 读取 `.m3u/.m3u8/.mp4` 默认关联命令，读不到时 `os.startfile`；macOS `open`；其他 `xdg-open`），传入路径时仅文件名含 `potplayer` 才附带 `/title`。默认播放器命令解析与 `Popen` 调用已由离线测试验证，未实际弹出播放器窗口。
-- **依赖外部条件未实测**：`save_all` 需要 `acsaver`（验证未配置时抛 `ImportError`，用户考虑后续方案）；`medal_wear` 需要已拥有勋章（账号无勋章）；`BananaMall.set_item` 需要已拥有道具（账号无道具，仅验证无效 ID 返回 False）；`BananaMall.my_orders` 未实现（按设计抛 `PermissionError`）；`post_article`/`post_video` 为占位未实现。
+- **依赖外部条件未实测**：`save_all` 已改为内置 `acfunsdk.saver`（未配置保存目录抛 `RuntimeError`，离线/契约测试已覆盖；真实下载与 ffmpeg 录制仍取决于外部条件）；`medal_wear` 需要已拥有勋章（账号无勋章）；`BananaMall.set_item` 需要已拥有道具（账号无道具，仅验证无效 ID 返回 False）；`BananaMall.my_orders` 未实现（按设计抛 `PermissionError`）；`post_article`/`post_video` 为占位未实现。
 - **旧版 `AcWebSocket`**：底层兼容类未单独直连验证；其连接层由 `AcLiveRoom`/`AcIM` 真实链路覆盖，兼容接口由离线测试覆盖。
 - **环境提示**：本机 `NO_PROXY` 含 `[::1]` 时 httpx 会报 `Invalid port: ':1]'`，运行登录态集成测试/帮助中心前需清空代理环境变量，这不是 SDK 缺陷。
 - **仓库状态**：测试与修复期间未提交任何代码；`develop-ws` 仍指向 `4025cc2`，上述修复与本文档保留为未提交的工作区改动。

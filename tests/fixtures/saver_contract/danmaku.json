@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "type": "video",
+  "id": "4741185",
+  "part": 0,
+  "items": [
+    {
+      "time_ms": 1234,
+      "mode": 1,
+      "color": 16777215,
+      "size": 25,
+      "text": "弹幕1"
+    },
+    {
+      "time_ms": 2345,
+      "mode": 5,
+      "color": 16711680,
+      "size": 25,
+      "text": "弹幕2"
+    }
+  ]
+}

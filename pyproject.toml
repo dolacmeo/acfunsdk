@@ -42,6 +42,11 @@ dependencies = [
     "filetype>=1.2",
 ]
 
+[project.optional-dependencies]
+saver = [
+    "Pillow>=10",
+]
+
 [project.urls]
 Homepage = "https://pypi.org/project/acfunsdk/"
 Repository = "https://github.com/dolaCmeo/acfunsdk"
@@ -49,7 +54,7 @@ Documentation = "https://github.com/dolaCmeo/acfunsdk"
 "Bug Tracker" = "https://github.com/dolaCmeo/acfunsdk/issues"
 
 [dependency-groups]
-dev = ["pytest>=9.2.0", "grpcio-tools==1.86.1"]
+dev = ["pytest>=9.2.0", "grpcio-tools==1.86.1", "jsonschema>=4.20"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -85,6 +90,10 @@ files = [
     "acfunsdk/ws/im.py",
     "acfunsdk/ws/live.py",
     "acfunsdk/ws/reader.py",
+    "acfunsdk/base.py",
+    "acfunsdk/page/utils.py",
+    "acfunsdk/page/live.py",
+    "acfunsdk/saver",
 ]
 
 [tool.ruff]

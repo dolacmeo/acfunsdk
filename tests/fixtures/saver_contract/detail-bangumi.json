@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "type": "bangumi",
+  "id": "6147910",
+  "saved_at": 1790000000,
+  "title": "示例番剧",
+  "url": "https://www.acfun.cn/bangumi/6147910",
+  "status": "ok",
+  "raw": "bangumi/6147910/data/raw.json",
+  "comments": "data/bangumi/6147910.comments.json",
+  "up": {
+    "uid": 39088,
+    "name": "UP主"
+  },
+  "cover": "bangumi/6147910/cover.jpg",
+  "members": {
+    "39088": {
+      "name": "UP主",
+      "avatar": "member/39088/avatar.jpg"
+    }
+  },
+  "meta": {
+    "description": "示例番剧",
+    "tags": [
+      "番剧"
+    ],
+    "publish_time": 1780000000,
+    "duration_ms": 0,
+    "view_count": 200,
+    "like_count": 3,
+    "comment_count": 1,
+    "bangumi_id": "6147910"
+  },
+  "parts": [
+    {
+      "index": 0,
+      "id": "123456",
+      "title": "第1话",
+      "duration_ms": 123000,
+      "status": "ok",
+      "error": null,
+      "video": {
+        "path": "video/4741185/4741185_1080P.mp4",
+        "mime": "video/mp4",
+        "size": 123456,
+        "quality": "1080P",
+        "width": 1920,
+        "height": 1080
+      },
+      "danmaku": "data/video/4741185.0.danmaku.json",
+      "scenes": {
+        "sprite": "video/4741185/4741185.scenes.jpg",
+        "vtt": "video/4741185/4741185.scenes.vtt",
+        "interval_ms": 10000
+      }
+    }
+  ]
+}

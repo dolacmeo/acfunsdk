@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Saver scenes",
+  "type": "object",
+  "required": [
+    "sprite",
+    "vtt",
+    "interval_ms"
+  ],
+  "properties": {
+    "sprite": {
+      "type": "string"
+    },
+    "vtt": {
+      "type": "string"
+    },
+    "interval_ms": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

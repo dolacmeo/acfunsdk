@@ -63,8 +63,8 @@ class LiveItem:
         self.is_open = False
         self.liveId = None
         self.enterRoomAttach = None
-        self.availableTickets = []
-        self.representation = []
+        self.availableTickets: list = []
+        self.representation: list = []
         self.loading()
 
     def loading(self):
@@ -110,7 +110,7 @@ class LiveItem:
                     if only_url is True:
                         return x['url']
                     return x
-        elif quality in range(len(self.representation)):
+        elif isinstance(quality, int) and quality in range(len(self.representation)):
             if only_url is True:
                 return self.representation[quality]['url']
             return self.representation[quality]
@@ -149,7 +149,7 @@ class AcLiveUp:
         self.acer = acer
         self.uid = uid
         self.raw_data = {}
-        self.report_data = {}
+        self.report_data: dict = {}
         self.live = None
         self.is_404 = False
         self._prefilled = data is not None
@@ -158,9 +158,6 @@ class AcLiveUp:
             self.raw_data = data
         else:
             self.loading()
-        self._saver = None
-        if hasattr(self.acer, 'acsaver'):
-            self._saver = acer.acsaver.get_saver(self)
 
     @property
     def AcUp(self):
@@ -253,11 +250,16 @@ class AcLiveUp:
             self.report_data['host'] = self._get_report_data('liveStream')
             self.report_data['audience'] = self._get_report_data('liveStreamAudience')
 
-    def save_all(self):
-        """调用 acsaver 保存当前直播间数据。"""
-        if self._saver is None:
-            raise ImportError("Depend on acsaver>=0.1.3, and need setup 'acsaver_path' in acer first")
-        return self._saver.save_all()
+    def save_all(self, force: bool = False):
+        """调用 saver 保存当前直播间数据；未配置保存目录时抛 RuntimeError。"""
+        saver = getattr(self.acer, 'saver', None)
+        if saver is None:
+            raise RuntimeError("未配置保存目录：请在 Acer(saver_path=...) 中设置 saver_path 后重试")
+        job = saver.get_saver(self)
+        if job is None:
+            from ..saver.errors import SaverError
+            raise SaverError(f"不支持保存的资源类型: {self.__class__.__name__}")
+        return job.save_all(force=force)
 
     @property
     def past_time(self):

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Saver danmaku",
+  "type": "object",
+  "required": [
+    "schema",
+    "type",
+    "id",
+    "part",
+    "items"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "type": {
+      "enum": [
+        "video",
+        "bangumi",
+        "article",
+        "moment",
+        "live",
+        "member"
+      ]
+    },
+    "id": {
+      "type": "string"
+    },
+    "part": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "time_ms",
+          "mode",
+          "color",
+          "size",
+          "text"
+        ],
+        "properties": {
+          "time_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "mode": {
+            "type": "integer"
+          },
+          "color": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

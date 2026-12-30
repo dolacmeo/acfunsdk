@@ -1,0 +1,242 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Saver comments",
+  "type": "object",
+  "required": [
+    "schema",
+    "type",
+    "id",
+    "total",
+    "hot",
+    "root",
+    "sub"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "type": {
+      "enum": [
+        "video",
+        "bangumi",
+        "article",
+        "moment",
+        "live",
+        "member"
+      ]
+    },
+    "id": {
+      "type": "string"
+    },
+    "total": {
+      "type": "integer"
+    },
+    "hot": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "parent_id",
+          "user",
+          "content",
+          "html",
+          "time",
+          "like_count",
+          "reply_count"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user": {
+            "type": "object",
+            "required": [
+              "uid",
+              "name",
+              "avatar"
+            ],
+            "properties": {
+              "uid": {
+                "type": [
+                  "integer",
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "avatar": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "content": {
+            "type": "string"
+          },
+          "html": {
+            "type": "string"
+          },
+          "time": {
+            "type": "integer"
+          },
+          "like_count": {
+            "type": "integer"
+          },
+          "reply_count": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "root": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "parent_id",
+          "user",
+          "content",
+          "html",
+          "time",
+          "like_count",
+          "reply_count"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user": {
+            "type": "object",
+            "required": [
+              "uid",
+              "name",
+              "avatar"
+            ],
+            "properties": {
+              "uid": {
+                "type": [
+                  "integer",
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "avatar": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "content": {
+            "type": "string"
+          },
+          "html": {
+            "type": "string"
+          },
+          "time": {
+            "type": "integer"
+          },
+          "like_count": {
+            "type": "integer"
+          },
+          "reply_count": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "sub": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "id",
+            "parent_id",
+            "user",
+            "content",
+            "html",
+            "time",
+            "like_count",
+            "reply_count"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "parent_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "user": {
+              "type": "object",
+              "required": [
+                "uid",
+                "name",
+                "avatar"
+              ],
+              "properties": {
+                "uid": {
+                  "type": [
+                    "integer",
+                    "string",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "avatar": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "type": "string"
+            },
+            "html": {
+              "type": "string"
+            },
+            "time": {
+              "type": "integer"
+            },
+            "like_count": {
+              "type": "integer"
+            },
+            "reply_count": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    }
+  }
+}

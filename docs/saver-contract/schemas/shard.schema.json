@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Saver type shard",
+  "type": "object",
+  "required": [
+    "schema",
+    "type",
+    "updated_at",
+    "items"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "type": {
+      "enum": [
+        "video",
+        "bangumi",
+        "article",
+        "moment",
+        "live",
+        "member"
+      ]
+    },
+    "updated_at": {
+      "type": "integer"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "type",
+          "id",
+          "title",
+          "up",
+          "cover",
+          "saved_at",
+          "status",
+          "detail",
+          "summary"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "video",
+              "bangumi",
+              "article",
+              "moment",
+              "live",
+              "member"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "up": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "uid",
+                  "name"
+                ],
+                "properties": {
+                  "uid": {
+                    "type": [
+                      "integer",
+                      "string"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          },
+          "cover": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "saved_at": {
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "partial"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    }
+  }
+}

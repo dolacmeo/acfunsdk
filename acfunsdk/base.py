@@ -7,9 +7,6 @@ import time
 import weakref
 import httpx
 from typing import Literal, Dict, Any, Optional
-from packaging.version import Version
-from importlib.metadata import version as pip_version
-from importlib.metadata import PackageNotFoundError
 
 from .page.acer import MyFansClub, MyFollow, MyFavourite, MyAlbum, MyContribute, MyDanmaku, BananaMall
 from .page.message import MyMessage
@@ -19,15 +16,19 @@ from .page.utils import B64s
 from .source import AcSource
 from .exceptions import need_login, WabbyWabbo, AcExploded
 
-exts = {}
-try:
-    if Version(pip_version("acsaver")) >= Version("0.1.3"):
-        from acsaver import AcSaver
-        exts["acsaver"] = True
-except PackageNotFoundError:
-    pass
 
 __author__ = 'dolacmeo'
+
+
+def _resolve_saver_root(config: Dict[str, Any]) -> Optional[str]:
+    """解析 saver_path/acsaver_path；两者同时存在且不同则抛 ValueError。"""
+    sp = config.get("saver_path")
+    ap = config.get("acsaver_path")
+    sp = os.fspath(sp) if sp not in (None, "") else None
+    ap = os.fspath(ap) if ap not in (None, "") else None
+    if sp and ap and os.path.abspath(sp) != os.path.abspath(ap):
+        raise ValueError("saver_path 与 acsaver_path 指向不同目录")
+    return sp or ap
 
 
 class Acer:
@@ -88,6 +89,8 @@ class Acer:
         self.contribute = None
         self.danmaku = None
         self.bananamall = None
+        self._saver = None
+        _resolve_saver_root(self.config)
         if "loading" in kwargs:
             self.loading(kwargs['loading'])
         elif "username" in kwargs and "password" in kwargs:
@@ -95,10 +98,6 @@ class Acer:
         else:
             self._get_personal()
         self.acfun = AcFun(self)
-        if exts.get("acsaver", False) is True:
-            acsaver_path = self.config.get("acsaver_path")
-            if isinstance(acsaver_path, str) and os.path.isdir(acsaver_path):
-                self.acsaver = AcSaver(self, acsaver_path)
 
     @classmethod
     def _from_parts(cls, client, *, did=None, tokens=None, config=None):
@@ -132,6 +131,8 @@ class Acer:
         self.contribute = None
         self.danmaku = None
         self.bananamall = None
+        self._saver = None
+        _resolve_saver_root(self.config)
         self.acfun = AcFun(self)
         return self
 
@@ -173,9 +174,31 @@ class Acer:
         if interval and interval > 0:
             time.sleep(interval)
 
+    @property
+    def saver(self):
+        """返回保存器（仅配置 saver_path/acsaver_path 时实例化；懒加载）。"""
+        if self._saver is None:
+            root = _resolve_saver_root(self.config)
+            if root:
+                from .saver.core import AcSaver
+                self._saver = AcSaver(self, root, self.config.get("saver_config"))
+        return self._saver
+
+    @property
+    def acsaver(self):
+        """兼容旧属性：返回与 saver 相同的对象；未配置时返回 None。"""
+        return self.saver
+
     def close(self):
-        """关闭底层 httpx 客户端。"""
+        """关闭底层 httpx 客户端与 saver（serve 线程/LiveJob）。"""
         self._close_ws_sessions()
+        saver = self._saver
+        self._saver = None
+        if saver is not None:
+            try:
+                saver.close()
+            except Exception:
+                logging.getLogger(__name__).exception("关闭 saver 失败")
         self.client.close()
 
     def _register_ws_session(self, session):
@@ -246,14 +269,14 @@ class Acer:
         return f"{AcSource.routes['member']}"
 
     @property
-    def uid(self) -> int:
+    def uid(self) -> int | str | None:
         """已登录时返回用户 ID，否则返回访客 token 中的 userId。"""
         if self.is_logined:
             return self.data.get('userId')
         return self.tokens.get('userId')
 
     @property
-    def username(self) -> str:
+    def username(self) -> str | None:
         """返回已登录用户的用户名。"""
         return self.data.get('userName')
 

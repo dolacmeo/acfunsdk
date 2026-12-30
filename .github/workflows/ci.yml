@@ -36,7 +36,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
-        run: python -m pip install -e . pytest
+        run: python -m pip install -e . pytest jsonschema
       - name: Run offline tests
         run: python -m pytest tests -m "not integration" -q
 
@@ -59,4 +59,4 @@ jobs:
         run: |
           python -m venv /tmp/venv
           /tmp/venv/bin/python -m pip install dist/*.whl
-          /tmp/venv/bin/python -c "import acfunsdk, acfunsdk.ws; print(acfunsdk.Acer, acfunsdk.AsyncAcer, acfunsdk.ws.AcLiveRoom)"
+          /tmp/venv/bin/python -c "import sys, acfunsdk; assert 'acfunsdk.saver' not in sys.modules; import acfunsdk.ws; from acfunsdk.saver import AcSaver; print(acfunsdk.Acer, acfunsdk.AsyncAcer, acfunsdk.ws.AcLiveRoom, AcSaver)"

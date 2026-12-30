@@ -7,6 +7,18 @@
 
 ## [Unreleased]
 
+### Added
+
+- 内置 `acfunsdk.saver` 子包：内容保存（视频/番剧/文章/动态/直播/成员）、版本化 JSON 数据契约（`schema: 1`）、索引分片/原子写/文件锁/`rebuild-index`/`verify`、HTML 消毒、旧 `acsaver` 0.1.5 保存库迁移工具、本地只读 HTTP 服务（Range/安全/SPA）、前端产物同步（manifest/zip 校验）与 `python -m acfunsdk.saver` CLI。
+- 新增数据契约文档 `docs/saver-data-contract.md`、JSON Schema 与契约 fixture/测试。
+- 新增 `AcUp.save_all()`；`Acer(saver_path=...)`、`acer.saver` 懒加载属性与 `acsaver_path`/`acer.acsaver` 兼容别名。
+- 新增 `acsaver-ui` 独立前端项目（新仓库，Vite + Vue 3 + TypeScript）；旧 `dolaCmeo/acsaver` 仓库不再改造。
+
+### Changed
+
+- `save_all()` 未配置保存目录时由 `ImportError` 改为抛 `RuntimeError`；部分分 P 失败抛 `SavePartialError` 并保留 `partial` 数据。
+- 移除对旧 `acsaver` Python 包的运行时检测/依赖；`import acfunsdk` 不加载 `acfunsdk.saver`。
+
 ### Fixed
 
 - 修复 `MyFavourite.cancel()` 取消收藏失败：视频改用 `POST /rest/pc-direct/favorite/resource/remove`（`resourceId` + `delFolderIds`），番剧/文章/合辑改用 `POST /rest/pc-direct/unFavorite`（`resourceIds` 复数 + `resourceType`）；此前统一走 `unFavorite` + `delFolderIds` 会返回 `result=11` 无法取消。

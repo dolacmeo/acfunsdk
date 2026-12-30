@@ -1,8 +1,10 @@
 # coding=utf-8
 """消息中心：消息基类与各类型消息对象，以及 MyMessage 消息查询。"""
+from typing import Any
+
 from .utils import re, json, time, Bs
 from .utils import AcSource, thin_string
-from ..exceptions import TingBuDong
+from ..exceptions import WabbyWabbo
 
 __author__ = 'dolacmeo'
 
@@ -185,13 +187,15 @@ class MyMessage:
         api_req = self.acer._request("GET", AcSource.apis['message'] + vid, params=param)
         if api_req.text.endswith("/*<!-- fetch-stream -->*/"):
             api_data = json.loads(api_req.text[:-25])
-            page_obj = Bs(api_data.get('html', ''), 'lxml')
+            # 页面节点结构由远端 HTML 决定，bs4 无法静态表达；按 Any 处理以保持
+            # 原有解析与容错行为不变。
+            page_obj: Any = Bs(api_data.get('html', ''), 'lxml')
         else:
-            raise TingBuDong("消息列表响应缺少 fetch-stream 尾标")
+            raise WabbyWabbo("消息列表响应缺少 fetch-stream 尾标")
         item_data = list()
         listview = page_obj.select_one('#listview')
         if listview is None:
-            raise TingBuDong("消息列表响应缺少 #listview")
+            raise WabbyWabbo("消息列表响应缺少 #listview")
         total = str(listview.attrs.get('totalcount', 0))
         for item in page_obj.select('#listview > ul,.main-block-msg-item'):
             if vid == '':
@@ -263,7 +267,8 @@ class MyMessage:
                 this_content = item.select_one('div:nth-of-type(2)').get_text("|", strip=True)
                 this_content = "\n".join([text for text in this_content.split("|") if not text.startswith('http')])
                 this_content = re.sub('(>{2,})', '', this_content)
-                this_link = item.select_one('div:nth-of-type(2)').a.attrs['href']
+                link_tag = item.select_one('div:nth-of-type(2) a')
+                this_link = link_tag.attrs.get('href', '') if link_tag is not None else ''
                 item_data.append({
                     'content_url': this_link,
                     'content_title': this_title,

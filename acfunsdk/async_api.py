@@ -7,7 +7,7 @@ import httpx
 from bs4 import BeautifulSoup as Bs
 
 from .base import Acer
-from .exceptions import AcExploded, TingBuDong
+from .exceptions import AcExploded, WabbyWabbo
 from .page import AcAlbum, AcArticle, AcBangumi, AcComment, AcDanmaku, AcMoment, AcVideo
 from .page.utils import AcDetail, get_page_pagelets
 from .source import AcSource
@@ -77,9 +77,9 @@ class AsyncAcer:
         try:
             data = resp.json()
         except ValueError as exc:
-            raise TingBuDong("visitor token API响应格式错误") from exc
+            raise WabbyWabbo("visitor token API响应格式错误") from exc
         if data.get("result") != 0:
-            raise TingBuDong(f"visitor token API result={data.get('result')!r}")
+            raise WabbyWabbo(f"visitor token API result={data.get('result')!r}")
         self.tokens = {
             "userId": data.get("userId", ""),
             "ssecurity": data.get("acSecurity", ""),
@@ -175,7 +175,7 @@ class AsyncAcer:
             try:
                 data = resp.json()
             except ValueError as exc:
-                raise TingBuDong("danmaku API响应格式错误") from exc
+                raise WabbyWabbo("danmaku API响应格式错误") from exc
             if data.get("result") == 11:
                 resp = await self.client.get(AcSource.apis['danmaku_lab'], params=params)
                 if resp.status_code != 200:
@@ -186,7 +186,7 @@ class AsyncAcer:
                 try:
                     data = resp.json()
                 except ValueError as exc:
-                    raise TingBuDong("danmaku_lab API响应格式错误") from exc
+                    raise WabbyWabbo("danmaku_lab API响应格式错误") from exc
             danmakus = data.get('danmakus') or []
             try:
                 total_count = int(data.get('totalCount', 0) or 0)

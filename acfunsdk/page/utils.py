@@ -2,6 +2,7 @@
 """页面解析通用工具：VideoItem、AcDetail 基类、B64 编解码与文本/URL 辅助函数。"""
 import os
 import re
+import sys
 import json
 import time
 import math as math
@@ -16,12 +17,73 @@ from datetime import timedelta
 from bs4 import BeautifulSoup as Bs
 from bs4.element import Tag as Tag
 from ..source import AcSource
-from ..exceptions import need_login as need_login, not_404, TingBuDong, AcExploded
+from ..exceptions import need_login as need_login, not_404, WabbyWabbo, AcExploded
 from ..constants import (resource_type_map as resource_type_map, routes_type_map as routes_type_map,
                          type_routes_map, resource_type_str_map as resource_type_str_map)
 
 __author__ = 'dolacmeo'
 
+
+def _windows_default_player_command(url: str) -> str | None:
+    """读取 Windows 对 .m3u/.m3u8/.mp4 的默认打开命令，并把 %1/%L 替换为播放地址。"""
+    if sys.platform != "win32":
+        return None
+    try:
+        import winreg
+    except ImportError:
+        return None
+    prog_id = None
+    for ext in (".m3u", ".m3u8", ".mp4"):
+        try:
+            with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                rf"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\{ext}\UserChoice",
+            ) as key:
+                prog_id, _ = winreg.QueryValueEx(key, "ProgId")
+            if prog_id:
+                break
+        except OSError:
+            continue
+    if not prog_id:
+        for ext in (".m3u", ".m3u8", ".mp4"):
+            try:
+                with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, ext) as key:
+                    prog_id, _ = winreg.QueryValueEx(key, "")
+                if prog_id:
+                    break
+            except OSError:
+                continue
+    if not prog_id:
+        return None
+    try:
+        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, rf"{prog_id}\shell\open\command") as key:
+            command, _ = winreg.QueryValueEx(key, "")
+    except OSError:
+        return None
+    if not isinstance(command, str) or not command.strip():
+        return None
+    if "%1" in command:
+        return command.replace("%1", url)
+    if "%L" in command:
+        return command.replace("%L", url)
+    return f'{command} "{url}"'
+
+
+def open_with_default_player(url: str):
+    """用系统默认播放器/处理器打开播放地址。
+
+    Windows 优先读取 .m3u/.m3u8/.mp4 的默认关联命令并直接启动（如 PotPlayer、VLC 等），
+    读不到时退回 os.startfile(url)；macOS 使用 open；其他系统使用 xdg-open。
+    通过 subprocess.Popen 启动时返回 Popen；os.startfile 无进程句柄时返回 None。
+    """
+    if sys.platform == "win32":
+        command = _windows_default_player_command(url)
+        if command:
+            return subprocess.Popen(command)
+        os.startfile(url)  # type: ignore[attr-defined]
+        return None
+    opener = "open" if sys.platform == "darwin" else "xdg-open"
+    return subprocess.Popen([opener, url])
 
 
 acpage_regex = {
@@ -57,7 +119,7 @@ class VideoItem:
         param = {"quickViewId": "videoInfo_new", "ajaxpipe": 1}
         page_req = self.acer._request("GET", self.referer, params=param)
         if not page_req.text.endswith("/*<!-- fetch-stream -->*/"):
-            raise TingBuDong("video quickView 响应缺少 fetch-stream 尾标")
+            raise WabbyWabbo("video quickView 响应缺少 fetch-stream 尾标")
         page_data = json.loads(page_req.text[:-25])
         v_script = match1(page_data['html'].replace(" ", ""), r"videoInfo=((?=\{)[^\s]*(?<=\}));?")
         video_data = json.loads(v_script)
@@ -74,7 +136,7 @@ class VideoItem:
             raise AcExploded(f"video_ksplay API请求失败 HTTP {api_req.status_code}", url=AcSource.apis['video_ksplay'], status_code=api_req.status_code)
         api_data = api_req.json()
         if api_data.get("result") != 0:
-            raise TingBuDong(f"video_ksplay result={api_data.get('result')!r}")
+            raise WabbyWabbo(f"video_ksplay result={api_data.get('result')!r}")
         return api_data.get("playInfo")
 
     @property
@@ -95,10 +157,10 @@ class VideoItem:
 
         Raises:
             ValueError: quality 越界或未知。
-            TingBuDong: 缺少播放数据或解析失败。
+            WabbyWabbo: 缺少播放数据或解析失败。
         """
         if not isinstance(self.raw_data, dict):
-            raise TingBuDong("缺少播放数据")
+            raise WabbyWabbo("缺少播放数据")
         if isinstance(quality, int):
             if quality not in range(len(self.quality)):
                 raise ValueError(f"quality index 越界: {quality!r}，共 {len(self.quality)} 档")
@@ -113,15 +175,15 @@ class VideoItem:
         code_type = "ksPlayJsonHevc" if hevc is True else "ksPlayJson"
         raw_play = self.raw_data.get(code_type)
         if not raw_play:
-            raise TingBuDong(f"缺少播放数据: {code_type}")
+            raise WabbyWabbo(f"缺少播放数据: {code_type}")
         try:
             play_data = json.loads(raw_play)
         except (TypeError, ValueError) as exc:
-            raise TingBuDong(f"播放数据解析失败: {code_type}") from exc
+            raise WabbyWabbo(f"播放数据解析失败: {code_type}") from exc
         adaptation_set = play_data.get("adaptationSet") or []
         representation = adaptation_set[0].get("representation") if adaptation_set else None
         if not representation or quality >= len(representation):
-            raise TingBuDong(f"播放数据缺少清晰度信息: {quality!r}")
+            raise WabbyWabbo(f"播放数据缺少清晰度信息: {quality!r}")
         this_quality = representation[quality]
         domains = self.raw_data.get("domainInfos") or []
         if not isinstance(this_quality.get('backupUrl'), list):
@@ -136,16 +198,26 @@ class VideoItem:
             return this_quality['url'], this_quality['backupUrl']
         return this_quality
 
-    def play(self, potplayer_path: os.PathLike | str, quality: int | str = "1080p", hevc: bool = True):
-        """调用外部 PotPlayer 播放指定清晰度，返回 subprocess.Popen 进程。"""
-        if not os.path.exists(potplayer_path):
-            raise FileNotFoundError(str(potplayer_path))
+    def play(self, player_path: os.PathLike | str | None = None, quality: int | str = "1080p", hevc: bool = True):
+        """播放指定清晰度。
+
+        player_path 为 None 时使用系统默认播放器（Windows 读取 .m3u/.m3u8/.mp4 默认关联命令，
+        读不到时用 os.startfile；其他系统用 open/xdg-open）。传入播放器路径时调用该播放器，
+        仅当文件名含 potplayer 时附带 /title 标题参数。
+        返回 subprocess.Popen；使用系统默认处理器且无进程句柄时返回 None。
+        """
+        if player_path is not None and not os.path.exists(player_path):
+            raise FileNotFoundError(str(player_path))
         adapt = self.m3u8_url(quality, hevc, False)
-        qtype = adapt["qualityType"]
-        quality_mark = f"{qtype}_HEVC" if hevc is True else qtype
-        title = f"-{self.sub_title}" if len(self.sub_title) else ""
-        player_title = f'"{self.parent}{title}-{quality_mark}"'.replace(" ", '')
-        cmds = [potplayer_path, adapt['url'], "/title", emoji_cleanup(player_title)]
+        if player_path is None:
+            return open_with_default_player(adapt['url'])
+        cmds = [str(player_path), adapt['url']]
+        if "potplayer" in os.path.basename(str(player_path)).lower():
+            qtype = adapt["qualityType"]
+            quality_mark = f"{qtype}_HEVC" if hevc is True else qtype
+            title = f"-{self.sub_title}" if len(self.sub_title) else ""
+            player_title = f'"{self.parent}{title}-{quality_mark}"'.replace(" ", '')
+            cmds += ["/title", emoji_cleanup(player_title)]
         return subprocess.Popen(cmds, stdout=subprocess.PIPE)
 
     @property
@@ -320,31 +392,31 @@ class AcDetail:
         if objname == "AcBangumi":
             matched = match1(text, *rex)
             if len(matched) < 2:
-                raise TingBuDong(f"{objname} 页面解析失败")
+                raise WabbyWabbo(f"{objname} 页面解析失败")
             try:
                 data = json.loads(matched[0])
                 page_list = json.loads(matched[1])
             except json.JSONDecodeError as exc:
-                raise TingBuDong(f"{objname} 页面解析失败") from exc
+                raise WabbyWabbo(f"{objname} 页面解析失败") from exc
             if not isinstance(data, dict) or not isinstance(page_list, dict):
-                raise TingBuDong(f"{objname} 页面解析失败")
+                raise WabbyWabbo(f"{objname} 页面解析失败")
             return dict(data=data, list=page_list)
         elif len(rex):
             matched = match1(text, *rex)
             if matched is None:
-                raise TingBuDong(f"{objname} 页面解析失败")
+                raise WabbyWabbo(f"{objname} 页面解析失败")
             try:
                 raw = json.loads(matched)
             except json.JSONDecodeError as exc:
-                raise TingBuDong(f"{objname} 页面解析失败") from exc
+                raise WabbyWabbo(f"{objname} 页面解析失败") from exc
             if not isinstance(raw, dict):
-                raise TingBuDong(f"{objname} 页面解析失败")
+                raise WabbyWabbo(f"{objname} 页面解析失败")
         else:
             raw = {}
         if "ssrContext" in raw:
             raw = raw.get(type_routes_map[objname])
             if not isinstance(raw, dict):
-                raise TingBuDong(f"{objname} 页面解析失败")
+                raise WabbyWabbo(f"{objname} 页面解析失败")
         return raw
 
     def loading(self):
@@ -576,13 +648,13 @@ def image_uploader(client, image_data: bytes, ext: str = 'jpeg') -> str:
         raise AcExploded(f"image_upload_gettoken API请求失败 HTTP {token_req.status_code}", url=AcSource.apis['image_upload_gettoken'], status_code=token_req.status_code)
     token_data = token_req.json()
     if token_data.get("result") != 0:
-        raise TingBuDong(f"image_upload_gettoken result={token_data.get('result')!r}")
+        raise WabbyWabbo(f"image_upload_gettoken result={token_data.get('result')!r}")
     resume_req = client.get(AcSource.apis['image_upload_resume'], params=dict(upload_token=token_data['info']['token']))
     if resume_req.status_code != 200:
         raise AcExploded(f"image_upload_resume API请求失败 HTTP {resume_req.status_code}", url=AcSource.apis['image_upload_resume'], status_code=resume_req.status_code)
     resume_data = resume_req.json()
     if resume_data.get("result") != 1:
-        raise TingBuDong(f"image_upload_resume result={resume_data.get('result')!r}")
+        raise WabbyWabbo(f"image_upload_resume result={resume_data.get('result')!r}")
     fragment_req = client.post(AcSource.apis['image_upload_fragment'], data=image_data,
                                params=dict(upload_token=token_data['info']['token'], fragment_id=0),
                                headers={"Content-Type": "application/octet-stream"})
@@ -590,20 +662,20 @@ def image_uploader(client, image_data: bytes, ext: str = 'jpeg') -> str:
         raise AcExploded(f"image_upload_fragment API请求失败 HTTP {fragment_req.status_code}", url=AcSource.apis['image_upload_fragment'], status_code=fragment_req.status_code)
     fragment_data = fragment_req.json()
     if fragment_data.get("result") != 1:
-        raise TingBuDong(f"image_upload_fragment result={fragment_data.get('result')!r}")
+        raise WabbyWabbo(f"image_upload_fragment result={fragment_data.get('result')!r}")
     complete_req = client.post(AcSource.apis['image_upload_complete'],
                                params=dict(upload_token=token_data['info']['token'], fragment_count=1))
     if complete_req.status_code != 200:
         raise AcExploded(f"image_upload_complete API请求失败 HTTP {complete_req.status_code}", url=AcSource.apis['image_upload_complete'], status_code=complete_req.status_code)
     complete_data = complete_req.json()
     if complete_data.get("result") != 1:
-        raise TingBuDong(f"image_upload_complete result={complete_data.get('result')!r}")
+        raise WabbyWabbo(f"image_upload_complete result={complete_data.get('result')!r}")
     result_req = client.post(AcSource.apis['image_upload_geturl'], data=dict(token=token_data['info']['token']))
     if result_req.status_code != 200:
         raise AcExploded(f"image_upload_geturl API请求失败 HTTP {result_req.status_code}", url=AcSource.apis['image_upload_geturl'], status_code=result_req.status_code)
     result_data = result_req.json()
     if result_data.get("result") != 0:
-        raise TingBuDong(f"image_upload_geturl result={result_data.get('result')!r}")
+        raise WabbyWabbo(f"image_upload_geturl result={result_data.get('result')!r}")
     return result_data.get('url')
 
 

@@ -4,9 +4,14 @@ from __future__ import annotations
 
 from .utils import json, Literal
 from .utils import AcSource
-from ..exceptions import TingBuDong
+from ..exceptions import WabbyWabbo
 
 __author__ = 'dolacmeo'
+
+_DANMAKU_MANAGE_HEADERS = {
+    'referer': 'https://member.acfun.cn/inter-active/danmaku-setting',
+    'origin': 'https://member.acfun.cn',
+}
 
 
 class MyFansClub:
@@ -25,7 +30,7 @@ class MyFansClub:
         api_req = self.acer._request("POST", AcSource.apis['live_medal_list'])
         api_data = api_req.json()
         if api_data.get("result") != 0:
-            raise TingBuDong(f"live_medal_list result={api_data.get('result')!r}")
+            raise WabbyWabbo(f"live_medal_list result={api_data.get('result')!r}")
         return api_data.get("medalList")
 
     def medal_info(self, uid: str | int):
@@ -33,7 +38,7 @@ class MyFansClub:
         api_req = self.acer._request("POST", AcSource.apis['live_medal'], params={"uperId": uid})
         api_data = api_req.json()
         if api_data.get("result") != 0:
-            raise TingBuDong(f"live_medal result={api_data.get('result')!r}")
+            raise WabbyWabbo(f"live_medal result={api_data.get('result')!r}")
         return api_data
 
     def medal_wear(self, uid: str | int, on_off: bool):
@@ -43,7 +48,7 @@ class MyFansClub:
         api_req = self.acer._request("POST", AcSource.apis[f"live_medal_wear_{on_off}"], params=param)
         api_data = api_req.json()
         if api_data.get("result") != 0:
-            raise TingBuDong(f"live_medal_wear result={api_data.get('result')!r}")
+            raise WabbyWabbo(f"live_medal_wear result={api_data.get('result')!r}")
         return api_data
 
 
@@ -142,12 +147,23 @@ class MyFavourite:
         return req.json().get('result') == 0
 
     def cancel(self, rtype: int, rid: str, fids: str | None = None):
-        """从收藏夹取消收藏资源。"""
+        """从收藏夹取消收藏资源。
+
+        视频（rtype=2，接口类型 9）走 favorite/resource/remove，需要 delFolderIds；
+        其余类型（番剧/文章/合辑）走 unFavorite，使用 resourceIds（复数）。
+        """
         rtype = {"2": 9}.get(str(rtype), int(rtype))
-        form_data = {"resourceId": rid, "resourceType": rtype}
-        if fids is not None or rtype == 9:
-            form_data['delFolderIds'] = fids or self.default_fid
-        req = self.acer._request("POST", AcSource.apis['favorite_remove'], data=form_data,
+        if rtype == 9:
+            form_data = {
+                "resourceId": rid,
+                "resourceType": rtype,
+                "delFolderIds": str(fids or self.default_fid),
+            }
+            api_name = 'favorite_resource_remove'
+        else:
+            form_data = {"resourceIds": rid, "resourceType": rtype}
+            api_name = 'favorite_remove'
+        req = self.acer._request("POST", AcSource.apis[api_name], data=form_data,
                                     headers={"referer": AcSource.routes['index']})
         return req.json().get('result') == 0
 
@@ -239,7 +255,7 @@ class MyAlbum:
         api_req = self.acer._request("GET", AcSource.apis["my_album_list"], params=param)
         api_data = api_req.json()
         if api_data.get("result") != 0:
-            raise TingBuDong(f"my_album_list result={api_data.get('result')!r}")
+            raise WabbyWabbo(f"my_album_list result={api_data.get('result')!r}")
         return api_data
 
     def add(self, title: str, rtype: Literal[2, 3], cover: str, intro: str, status: Literal[1, 2]):
@@ -254,7 +270,7 @@ class MyAlbum:
         api_req = self.acer._request("POST", AcSource.apis["my_album_add"], data=form)
         api_data = api_req.json()
         if api_data.get("result") != 0:
-            raise TingBuDong(f"my_album_add result={api_data.get('result')!r}")
+            raise WabbyWabbo(f"my_album_add result={api_data.get('result')!r}")
         return api_data.get("arubamuId")
 
     def remove(self, album_id: str | int):
@@ -284,7 +300,7 @@ class MyAlbum:
         api_req = self.acer._request("GET", AcSource.apis["my_album_contents"], params=param)
         api_data = api_req.json()
         if api_data.get("result") != 0:
-            raise TingBuDong(f"my_album_contents result={api_data.get('result')!r}")
+            raise WabbyWabbo(f"my_album_contents result={api_data.get('result')!r}")
         return api_data
 
     def contents_add(self, album_id: str | int, rtype: Literal[2, 3], rids: str | list):
@@ -435,10 +451,10 @@ class MyDanmaku:
 
     def advance_config(self):
         """获取高级弹幕设置。"""
-        api_req = self.acer._request("POST", AcSource.apis['danmaku_config'])
+        api_req = self.acer._request("POST", AcSource.apis['danmaku_config'], headers=_DANMAKU_MANAGE_HEADERS)
         api_data = api_req.json()
         if api_data.get("result") != 0:
-            raise TingBuDong(f"danmaku_config result={api_data.get('result')!r}")
+            raise WabbyWabbo(f"danmaku_config result={api_data.get('result')!r}")
         return api_data
 
     def advance_setup(self, n: Literal['1', '2', '3', '4', 1, 2, 3, 4]):
@@ -449,27 +465,30 @@ class MyDanmaku:
         3 仅限互相关注
         4 关闭高级弹幕
         """
-        api_req = self.acer._request("POST", AcSource.apis['danmaku_setup'], data={"availableType": str(n)})
+        api_req = self.acer._request("POST", AcSource.apis['danmaku_setup'], data={"availableType": str(n)},
+                                        headers=_DANMAKU_MANAGE_HEADERS)
         api_data = api_req.json()
         return api_data.get("result") == 0
 
     def forbidden_words(self):
         """获取弹幕屏蔽词列表。"""
-        api_req = self.acer._request("POST", AcSource.apis['ban_danmaku'])
+        api_req = self.acer._request("POST", AcSource.apis['ban_danmaku'], headers=_DANMAKU_MANAGE_HEADERS)
         api_data = api_req.json()
         if api_data.get("result") != 0:
-            raise TingBuDong(f"ban_danmaku result={api_data.get('result')!r}")
+            raise WabbyWabbo(f"ban_danmaku result={api_data.get('result')!r}")
         return api_data.get("data")
 
     def forbidden_add(self, words: str):
         """添加弹幕屏蔽词，成功返回 True。"""
-        api_req = self.acer._request("POST", AcSource.apis['ban_danmaku_add'], data={"forbiddenWords": words})
+        api_req = self.acer._request("POST", AcSource.apis['ban_danmaku_add'], data={"forbiddenWords": words},
+                                        headers=_DANMAKU_MANAGE_HEADERS)
         api_data = api_req.json()
         return api_data.get("result") == 0
 
     def forbidden_del(self, words: str):
         """删除弹幕屏蔽词，成功返回 True。"""
-        api_req = self.acer._request("POST", AcSource.apis['ban_danmaku_del'], data={"forbiddenWords": words})
+        api_req = self.acer._request("POST", AcSource.apis['ban_danmaku_del'], data={"forbiddenWords": words},
+                                        headers=_DANMAKU_MANAGE_HEADERS)
         api_data = api_req.json()
         return api_data.get("result") == 0
 
@@ -485,10 +504,11 @@ class MyDanmaku:
             "danmakuText": search or "",
             "page": page,
         }
-        api_req = self.acer._request("POST", AcSource.apis['search_danmaku_adv'], data=form)
+        api_req = self.acer._request("POST", AcSource.apis['search_danmaku_adv'], data=form,
+                                        headers=_DANMAKU_MANAGE_HEADERS)
         api_data = api_req.json()
         if api_data.get("result") != 0:
-            raise TingBuDong(f"search_danmaku_adv result={api_data.get('result')!r}")
+            raise WabbyWabbo(f"search_danmaku_adv result={api_data.get('result')!r}")
         return api_data
 
     def danmaku_list(self,
@@ -503,34 +523,43 @@ class MyDanmaku:
             "danmakuText": search or "",
             "page": page,
         }
-        api_req = self.acer._request("POST", AcSource.apis['search_danmaku'], data=form)
+        api_req = self.acer._request("POST", AcSource.apis['search_danmaku'], data=form,
+                                        headers=_DANMAKU_MANAGE_HEADERS)
         api_data = api_req.json()
         if api_data.get("result") != 0:
-            raise TingBuDong(f"search_danmaku result={api_data.get('result')!r}")
+            raise WabbyWabbo(f"search_danmaku result={api_data.get('result')!r}")
         return api_data
 
     def danmaku_protect(self, ac_num: int | str, danmaku_id: int | str, on_off: bool = True):
-        """设置或取消指定弹幕的保护状态。"""
+        """设置或取消指定弹幕的保护状态（rank 9/5）。仅 UP 主自有视频可调整弹幕级别，无权限时服务端返回 128014。"""
         form = {
             "videoResourceType": "douga",
             "videoResourceId": ac_num,
             "danmakuId": danmaku_id,
             "rank": 9 if on_off is True else 5,
         }
-        api_req = self.acer._request("POST", AcSource.apis['protect_danmaku'], data=form)
+        api_req = self.acer._request("POST", AcSource.apis['protect_danmaku'], data=form,
+                                        headers=_DANMAKU_MANAGE_HEADERS)
         api_data = api_req.json()
-        if api_data.get("result") != 0:
-            raise TingBuDong(f"protect_danmaku result={api_data.get('result')!r}")
-        return api_data
+        if api_data.get("result") == 0:
+            return api_data
+        err = api_data.get("errMsg") if isinstance(api_data.get("errMsg"), dict) else {}
+        raise WabbyWabbo(
+            f"protect_danmaku result={api_data.get('result', err.get('result'))!r}: {err.get('error_msg', '')}"
+        )
 
     def danmaku_del(self, danmaku_ids: int | str):
         """删除指定弹幕。"""
         form = {"danmakuIdList": str(danmaku_ids)}
-        api_req = self.acer._request("POST", AcSource.apis['delete_danmaku'], data=form)
+        api_req = self.acer._request("POST", AcSource.apis['delete_danmaku'], data=form,
+                                        headers=_DANMAKU_MANAGE_HEADERS)
         api_data = api_req.json()
-        if api_data.get("result") != 0:
-            raise TingBuDong(f"delete_danmaku result={api_data.get('result')!r}")
-        return api_data
+        if api_data.get("result") == 0:
+            return api_data
+        err = api_data.get("errMsg") if isinstance(api_data.get("errMsg"), dict) else {}
+        raise WabbyWabbo(
+            f"delete_danmaku result={api_data.get('result', err.get('result'))!r}: {err.get('error_msg', '')}"
+        )
 
 
 class BananaMall:
@@ -550,7 +579,7 @@ class BananaMall:
         api_req = self.acer._request("POST", AcSource.apis['shop_list'], data=form)
         api_data = api_req.json()
         if api_data.get("result") != 0:
-            raise TingBuDong(f"shop_list result={api_data.get('result')!r}")
+            raise WabbyWabbo(f"shop_list result={api_data.get('result')!r}")
         return api_data
 
     def my_items(self, page: int = 1, size: int = 30):
@@ -559,7 +588,7 @@ class BananaMall:
         api_req = self.acer._request("GET", AcSource.apis['shop_user_item'], params=param)
         api_data = api_req.json()
         if api_data.get("result") != 0:
-            raise TingBuDong(f"shop_user_item result={api_data.get('result')!r}")
+            raise WabbyWabbo(f"shop_user_item result={api_data.get('result')!r}")
         return api_data
 
     def set_item(self, pid: int, on_off: bool = True):

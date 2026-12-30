@@ -161,14 +161,15 @@ class AcSource:
         # 收藏
         'favorite_add':         f"{scheme}://{domains['main']}/rest/pc-direct/favorite",
         'favorite_remove':      f"{scheme}://{domains['main']}/rest/pc-direct/unFavorite",
+    'favorite_resource_remove': f"{scheme}://{domains['main']}/rest/pc-direct/favorite/resource/remove",
         'favorite_album_list':  f"{scheme}://{domains['main']}/rest/pc-direct/favorite/albumList",
         'favorite_list':        f"{scheme}://{domains['main']}/rest/pc-direct/favorite/folder/list",
         'favorite_group_add':   f"{scheme}://{domains['main']}/rest/pc-direct/favorite/folder/add",
         'favorite_group_delete':f"{scheme}://{domains['main']}/rest/pc-direct/favorite/folder/delete",
         'favorite_group_update':f"{scheme}://{domains['main']}/rest/pc-direct/favorite/folder/update",
-        'favorite_album':       f"{scheme}://{domains['main']}/rest/pc-direct/favorite/resource/albumList",
-        'favorite_article':     f"{scheme}://{domains['main']}/rest/pc-direct/favorite/resource/articleList",
-        'favorite_bangumi':     f"{scheme}://{domains['main']}/rest/pc-direct/favorite/resource/bangumiList",
+        'favorite_album':       f"{scheme}://{domains['main']}/rest/pc-direct/favorite/albumList",
+        'favorite_article':     f"{scheme}://{domains['main']}/rest/pc-direct/favorite/articleList",
+        'favorite_bangumi':     f"{scheme}://{domains['main']}/rest/pc-direct/favorite/bangumiList",
         'favorite_video':       f"{scheme}://{domains['main']}/rest/pc-direct/favorite/resource/dougaList",
         # 关注
         'follow':               f"{scheme}://{domains['main']}/rest/pc-direct/relation/follow",
@@ -246,13 +247,16 @@ class AcSource:
         'task_panel': f"{scheme}://{domains['api_ipv6']}/rest/app/task/taskPanel",
     }
     websocket_links = [
-        # "wss://klink-newproduct-ws1.kwaizt.com",
+        "wss://klink-newproduct-ws1.kuaishouzt.com/",
+        "wss://klink-newproduct-ws2.kuaishouzt.com/",
+        "wss://klink-newproduct-ws3.kuaishouzt.com/",
+    ]
+    websocket_fallback_links = [
         "wss://klink-newproduct-ws2.kwaizt.com",
         "wss://klink-newproduct-ws3.kwaizt.com",
-        # "wss://klink-newproduct-ws1.kuaishouzt.com",
-        "wss://klink-newproduct-ws2.kuaishouzt.com",
-        "wss://klink-newproduct-ws3.kuaishouzt.com",
     ]
+    websocket_origin = "https://live.acfun.cn"
+    websocket_user_agent = "kuaishou 1.9.0.200"
     pagelets_name = {
         "pagelet_header": "顶栏",
         "pagelet_banner": "Banner",

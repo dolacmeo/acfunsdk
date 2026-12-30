@@ -1,6 +1,6 @@
 # acfunsdk 使用指南
 
-> 适用版本：`0.9.9` · 要求 Python >= 3.10（支持至 3.14） · **非官方库**，接口与页面结构可能随 AcFun 改版而变化。
+> 适用版本：`0.10.0` · 要求 Python >= 3.10（支持至 3.14） · **非官方库**，接口与页面结构可能随 AcFun 改版而变化。
 
 本指南面向第一次使用 acfunsdk 的开发者，按「安装 → 快速开始 → 初始化与登录 → URL 路由 → 内容对象 → 异步 → 异常 → 常见问题」的顺序介绍常用功能。更完整的签名与返回值说明见 [api.md](api.md)，开发与测试说明见 [development.md](development.md)。
 
@@ -165,7 +165,7 @@ print(acer.is_logined, acer.username)
 
 - 签名：`loading(username)`；从 `<cookie_dir>/<username>.cookies` 读取 Cookie 并恢复登录态。
 - `cookie_dir=None` 时使用**当前工作目录**；注意 Cookie 文件名就是 `<username>.cookies`。
-- 文件不存在抛 `FileNotFoundError`；内容无法解析抛 `TingBuDong`。
+- 文件不存在抛 `FileNotFoundError`；内容无法解析抛 `WabbyWabbo`。
 - 实例化时若同时传入 `loading` 与 `username`/`password`，优先使用 `loading`。
 
 ### 3.5 自动签到（auto_signin）
@@ -203,7 +203,7 @@ with Acer(cookie_dir='./cookies', loading='your_username') as acer:
         print(item)
     # 以下为账号写操作，确认后再取消注释
     # acer.signin()                        # 每日签到，已签到或成功返回 True
-    # acer.setup_signature('新签名')       # 修改签名
+    # acer.setup_signature('新签名')       # 修改签名（平台不支持清空为空串/纯空白；如需“清空”可传 '\u3000' 等不可见字符）
     # acer.like_add(2, 4741185)            # 点赞；like_delete 取消点赞
     # acer.throw_banana(2, 4741185, 1)     # 投蕉，count 限制在 1~5
     # acer.history_del_all()               # 清空全部历史；'1,2' 仅视频，'3' 仅文章
@@ -213,7 +213,7 @@ with Acer(cookie_dir='./cookies', loading='your_username') as acer:
 | --- | --- | --- |
 | `signin()` | `bool` | 每日签到；`data['signIn'] is True` 时直接返回 `True` |
 | `acoin()` | `dict \| None` | 蕉币账户信息（如 `aCoinAmount`） |
-| `setup_signature(text)` | `bool` | 修改个人签名 |
+| `setup_signature(text)` | `bool` | 修改个人签名；平台不支持清空为空串/纯空白（返回成功但不生效），可传不可见字符（如 `'\u3000'`） |
 | `throw_banana(rtype, rid, count)` | `bool` | 投蕉，`count` 会被限制在 1~5 |
 | `like_add(otype, oid)` / `like_delete(otype, oid)` | `bool` | 点赞/取消点赞；`otype` 为资源类型（`'1'` 番剧映射为 18） |
 | `history(page=1, limit=10, obj=False)` | `dict` | 浏览历史；`obj=True` 时 `histories` 中类型 1~3 的条目转为对象 |
@@ -337,7 +337,7 @@ with Acer() as acer:
     url_1080p, _ = part.m3u8_url('1080p')               # 也可传 qualityType 字符串
     info = part.m3u8_url(0, hevc=False, only_url=False)  # 返回完整清晰度字典
     print(info['qualityType'])
-    # part.play(r'C:\path\to\PotPlayerMini64.exe', quality='1080p')  # 需本机 PotPlayer
+    # part.play()  # 使用系统默认播放器；也可传播放器路径：part.play(r'C:\path\to\PotPlayerMini64.exe', quality='1080p')
     # part.scenes / part.hotspot / part.danmaku
 
     # 相关推荐：obj=True 返回 AcVideo 列表
@@ -353,8 +353,8 @@ with Acer() as acer:
 要点：
 
 - `AcVideo(rid)` 会去掉字符串开头的 `ac` 与 `_` 后缀；`video.video(index)` 越界会抛 `IndexError`。
-- `VideoItem.m3u8_url(quality=0, hevc=True, only_url=True)`：`only_url=True` 时返回 `(url, backup_url_list)` 元组；`only_url=False` 时返回包含 `qualityType`、`url`、`backupUrl` 等的字典。清晰度越界或缺少播放数据会抛 `ValueError` / `TingBuDong`。
-- `VideoItem.play()` 需要本机 PotPlayer 路径，默认 `quality='1080p'`；若该清晰度不存在会抛 `ValueError`，建议先查看 `part.quality` 或显式传 `quality=0`。
+- `VideoItem.m3u8_url(quality=0, hevc=True, only_url=True)`：`only_url=True` 时返回 `(url, backup_url_list)` 元组；`only_url=False` 时返回包含 `qualityType`、`url`、`backupUrl` 等的字典。清晰度越界或缺少播放数据会抛 `ValueError` / `WabbyWabbo`。
+- `VideoItem.play(player_path=None, quality='1080p', hevc=True)`：`player_path` 省略时使用系统默认播放器（Windows 读取 `.m3u/.m3u8/.mp4` 默认关联命令，读不到时 `os.startfile`；macOS `open`；其他 `xdg-open`）；传入路径时调用该播放器（文件名含 `potplayer` 时附带 `/title`）。若该清晰度不存在会抛 `ValueError`，建议先查看 `part.quality` 或显式传 `quality=0`。
 - `video.like(True/False)`、`video.favorite(True/False)`、`video.banana(count)` 需登录；`video.report(...)` 参数为 `(crime, proof, description)`。
 
 ### 5.2 文章（AcArticle / AcWen）
@@ -503,7 +503,7 @@ with Acer() as acer:
         print(live.live.title, live.live.start_time, live.live.liveId)
         print(live.live.m3u8_url())                    # 默认清晰度（quality=-1），返回 URL
         print(live.live.m3u8_url(0, only_url=False))   # 某档清晰度完整字典
-        # live.live.play(r'C:\path\to\PotPlayerMini64.exe')  # 调用本地播放器
+        # live.live.play()  # 使用系统默认播放器；也可传播放器路径：live.live.play(r'C:\path\to\PotPlayerMini64.exe')
     else:
         print('当前未开播')
     print(live.contents(obj=True))        # 主播投稿视频 AcVideo 列表
@@ -598,7 +598,7 @@ with Acer() as acer:
 
 - `AcSearch(keyword=None, s_type=None)`：未传 `keyword` 时尝试使用接口返回的第一个热词，仍为空则抛 `ValueError`；`s_type` 非法时回退为 `complex`。
 - `sort_type` 列表为 `['相关', '最多观看', '最多评论', '最多收藏', '最新发布']`，对应 `sortby=1~5`；超出范围会回退为 1。
-- `page()` 返回对象列表（`AcVideo` / `AcArticle` / `AcAlbum` / `AcBangumi` / `AcUp`），解析失败时抛 `TingBuDong`。
+- `page()` 返回对象列表（`AcVideo` / `AcArticle` / `AcAlbum` / `AcBangumi` / `AcUp`），解析失败时抛 `WabbyWabbo`。
 
 ### 5.11 排行（AcRank）
 
@@ -824,6 +824,53 @@ with Acer() as acer:
 | `AcScreeningRoom` | `raw_data`、`get_video(key, num)` | 放映厅片单；`get_video()` 返回 `VideoItem` |
 | `AcLink` / `AcImage` | `url`、`title` / `src`、`name`、`url`、`container()` | `get()` 对普通站内链接与图片的封装；`container()` 再次路由到内容对象 |
 
+### 5.21 WebSocket：直播事件与私信
+
+WS 能力已内置，默认安装即可使用；WS 代码在独立的 `acfunsdk.ws` 子包中，`import acfunsdk` 不会加载它。
+
+```python
+from acfunsdk import Acer
+
+# 直播事件流（访客即可）
+with Acer() as acer:
+    live = acer.acfun.AcLiveUp(378269)
+    with live.watch() as room:
+        for event in room.events():
+            if event.signal == "CommonActionSignalComment":
+                print(event.payload["content"])
+```
+
+`AcLiveUp.watch()` 返回 `AcLiveRoom`；`with` 进入时启动并等待 EnterRoomAck，退出时自动关闭。也可以手动 `room.start()` / `room.close()`；`room.connected` / `room.is_open` 表示连接/进房状态。`room.events()` 是普通方法（设置 `on_event` 后调用立即抛 `ValueError`），否则返回迭代器并逐条产出 `LiveEvent`（`kind`、`signal`、`payload`、`raw_data`、`received_at`）。正常关闭/直播结束（`LIVE_CLOSED`/`LIVE_BANNED`/ticket 耗尽/主动 `close()`）迭代器正常结束；不可恢复错误（重连耗尽、登录被拒/禁用等）会先产出 `error`/`status` 事件，再抛出对应 WS 异常（`WSConnectionError`/`WSRemoteError`/`WSProtocolError`）；`on_event` 模式下错误只通过 `error`/`status` 事件回调呈现。
+
+`AcLiveUp.watch(..., user_agent=None, cookie=None)` 与 `AcLiveRoom`/`AcIM` 构造参数 `user_agent`/`cookie` 透传 WS 握手 `User-Agent` 与可选 Cookie，`user_agent` 默认取 `AcSource.websocket_user_agent`；`origin` 默认取 `AcSource.websocket_origin`；握手只发送单个 `Origin` 头。`max_reconnect_attempts=0` 在直播与 IM 中统一表示不限制重连次数（IM 默认 5）。`AcSource.websocket_links` 现为 3 个 `kuaishouzt` 地址（`ws1`/`ws2`/`ws3`，带尾斜杠），原 `kwaizt` 地址移入 `websocket_fallback_links` 并作为默认回退。
+
+```python
+from acfunsdk import Acer
+
+# 私信（需要登录；未登录抛 NotInCar）
+uid = 39088
+with Acer(loading="your_username") as acer:
+    with acer.acfun.AcIM() as im:
+        sessions = im.get_sessions()
+        history = im.pull_messages(uid, 0, 0)  # 默认 count=20
+        sent = im.send_text(uid, "你好")
+        for event in im.events():
+            if event.command == "Push.Message":
+                print(event.payload.get("text"))
+```
+
+`AcIM` 的旧方法名 `im_get_sessions` / `im_session_start` / `im_session_close` / `im_pull_message` / `im_send` / `im_send_image` 仍然可用；新代码推荐使用 `get_sessions` / `open_session` / `close_session` / `pull_messages` / `send_text` / `send_image`。`pull_messages` 默认 `count=20`，旧别名 `im_pull_message` 保持默认 `count=10`。
+
+`AcIM.events()` 同样为普通方法：设置 `on_event` 后调用立即抛 `ValueError`；正常关闭/终态正常结束；不可恢复错误先产出 `error`/`status` 事件再抛出对应 WS 异常；`on_event` 模式下错误只通过事件回调呈现。
+
+可选参数与旧版入口：`watch(on_event=...)` 与 `events()` 二选一；`watch(log_path=目录)` 只把评论写入 `{uid}_{createTime}.log`；`acfunsdk.ws.AcLiveScreen` / `AcLiveDanmaku` 保留旧版打印/落盘入口；`acfunsdk.ws.AcLiveReader` 负责旧版文本格式化。
+
+旧版兼容层：`AcWebSocket.run()` 运行期间周期发送 `Basic.KeepAlive` 保活，`reader` 收到旧版业务 dict/list（`Basic.Register`、`LiveCmd.*`、`LivePush.*` 等），`tasks`/`commands` 保留旧结构，`protos.client_config` 可用；`AcWebSocket`/`AcIM` 的兼容回调在独立线程执行（`AcIM.reader` 第三参为业务 dict）；`AcLiveRoom.reader` 会被调用（旧命令格式），默认把 `LivePush.*` 转发给 `output`；`ProtosMaker` 兼容旧构造 `ProtosMaker(acer, task_callback)` 与旧 Request 调用方式（`MessagePullOld_Request(..., minSeq=, maxSeq=)`、无参 `ZtLiveCsHeartbeat_Request()`、两参 `ZtLiveInteractive_CsCmd(cmd, payload)`、`MessageImage_Request(uid, image_data)`、`ZtLiveCsEnterRoom_Request(room)` 默认取 `room.tickets[0]`）。
+
+> 说明：IM 的 6 个方法已用真实登录态验证（2026-12-30）。`Message.Send` 的真实响应为 `SendMessageResponse`（`clientSeqId`/`messageTimestamp`/`seqId`/`content` 等），`send_text`/`send_image` 返回该 dict；`pull_messages` 请使用会话的 `maxSeqId` 作为 `max_seq`。
+
+底层能力可从 `acfunsdk.ws` 直接导入：`AcLiveRoom`、`AcLiveScreen`、`AcLiveDanmaku`、`AcLiveReader`、`AcIM`、`AcWebSocket`、`ProtosMaker`、`LiveEvent`、`IMEvent` 及 WS 异常。
+
 ---
 
 ## 6. 异步调用
@@ -903,11 +950,11 @@ asyncio.run(main())
 | `ShuiNi` | `FileNotFoundError` | 水逆：内容不存在或已删除（404） | `@not_404` 装饰的方法在对象 `is_404=True` 时抛出；带 `resource_id` 属性 |
 | `NiShuiA` | `PermissionError` | 你谁啊：非本人无权操作 | 已定义，当前 SDK 代码中未直接抛出 |
 | `LuanJiangHua` | `ConnectionRefusedError` | 乱讲话：401 被服务器拒绝 | 已定义，当前 SDK 代码中未直接抛出 |
-| `TingBuDong` | `ValueError` | 听不懂：数据格式已变更或解析失败 | 页面内嵌 JSON 解析失败、接口 `result` 非预期、`tokens` 缺少字段、Cookie 格式错误等 |
+| `WabbyWabbo` | `ValueError` | 歪比巴卜：数据格式已变更或解析失败 | 页面内嵌 JSON 解析失败、接口 `result` 非预期、`tokens` 缺少字段、Cookie 格式错误等 |
 
 ```python
 from acfunsdk import Acer
-from acfunsdk.exceptions import AcExploded, NotInCar, ShuiNi, TingBuDong
+from acfunsdk.exceptions import AcExploded, NotInCar, ShuiNi, WabbyWabbo
 
 try:
     with Acer(timeout=10, retries=1) as acer:
@@ -928,7 +975,7 @@ try:
                 print('内容不可用:', e)
 except AcExploded as e:
     print('网络或接口错误:', e, 'url=', e.url, 'status=', e.status_code)
-except TingBuDong as e:
+except WabbyWabbo as e:
     print('解析失败，站点可能已改版:', e)
 ```
 
@@ -961,7 +1008,7 @@ except TingBuDong as e:
 
 账号或密码错误，或站点要求验证码（可通过 `key`、`captcha` 传入）。登录失败不会写入 Cookie 文件。
 
-**Q：`loading()` 报 `FileNotFoundError` 或 `TingBuDong`？**
+**Q：`loading()` 报 `FileNotFoundError` 或 `WabbyWabbo`？**
 
 确认 `cookie_dir`（默认当前工作目录）下存在 `<username>.cookies`，且文件内容未被破坏。Cookie 过期后需重新 `login()` 生成。
 
@@ -973,7 +1020,7 @@ except TingBuDong as e:
 
 评论正文请用 `comment.cdata('content')`；`ReplyMsg.content` 是消息对象上的字符串属性，两者不是同一个类。
 
-**Q：为什么抛出 `TingBuDong`？**
+**Q：为什么抛出 `WabbyWabbo`？**
 
 页面内嵌 JSON（如 `videoInfo`、`__INITIAL_STATE__`、`__schema__`）或接口结构发生变化、缺少预期字段时会抛出；部分方法会返回 `None` 或记录 warning 而不抛异常。请先升级到最新版本，仍失败时携带 URL 与报错信息提交 issue。
 

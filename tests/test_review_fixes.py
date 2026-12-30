@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from types import SimpleNamespace
 
 import httpx
 import pytest
 
 from acfunsdk import Acer, AsyncAcer
-from acfunsdk.exceptions import AcExploded, NotInCar, TingBuDong
+from acfunsdk.exceptions import AcExploded, NotInCar, WabbyWabbo
 from acfunsdk.page import AcFun
 from acfunsdk.page.album import AcAlbum
 from acfunsdk.page.bangumi import AcBangumi
@@ -20,7 +21,7 @@ from acfunsdk.page.extra import AcHelp, AcReport
 from acfunsdk.page.live import AcLiveUp
 from acfunsdk.page.member import AcUp
 from acfunsdk.page.message import MyMessage
-from acfunsdk.page.utils import AcDetail
+from acfunsdk.page.utils import AcDetail, VideoItem
 from acfunsdk.page.video import AcVideo
 
 
@@ -117,7 +118,7 @@ def test_get_all_floors_max_pages_and_single_page():
 def test_get_all_floors_first_page_error_raises():
     comment = _make_comment()
     comment._get_data = lambda page=1, api_name='comment': {'result': 5}
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         comment.get_all_floors()
 
 
@@ -152,9 +153,9 @@ def test_up_follow_requires_login():
 
 
 def test_parse_page_text_rejects_non_dict_json():
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         AcDetail.parse_page_text('AcVideo', '<script>var videoInfo = [];</script>')
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         AcDetail.parse_page_text('AcBangumi', '<script>bangumiData = []; bangumiList = {};</script>')
 
 
@@ -276,9 +277,9 @@ def test_channel_guards_after_404():
     assert channel.blocks() is None
 
 
-def test_message_malformed_response_raises_tingbudong():
+def test_message_malformed_response_raises_wabbywabbo():
     acer = SimpleNamespace(_request=lambda *a, **k: _Resp(text='<html></html>'))
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         MyMessage(acer).reply()
 
 
@@ -297,3 +298,104 @@ def test_acfun_get_unchanged_for_known_routes(monkeypatch):
     acfun._cdn_domain = []
     obj = acfun.get('https://www.acfun.cn/v/ac123_2?p=2')
     assert isinstance(obj, AcVideo) and obj.resource_id == 123
+
+
+def test_message_notice_item_without_link():
+    html = (
+        '<div id="listview" totalcount="1">'
+        '<div class="main-block-msg-item">'
+        '<div>【公告】无链接公告</div><div>公告正文内容</div>'
+        '<div class="msg-item-time">2026-12-30</div></div></div>'
+    )
+    text = json.dumps({'html': html}) + '/*<!-- fetch-stream -->*/'
+    acer = SimpleNamespace(_request=lambda *a, **k: _Resp(text=text))
+    data = MyMessage(acer).notice()
+    assert len(data) == 1
+    assert data[0]['content_title'] == '【公告】无链接公告'
+    assert data[0]['content_url'] == ''
+    assert data[0]['intro'] == '公告正文内容'
+
+
+def test_message_notice_item_with_link():
+    html = (
+        '<div id="listview" totalcount="1">'
+        '<div class="main-block-msg-item">'
+        '<div>公告标题</div><div>内容 <a href="https://www.acfun.cn/a/ac1">查看</a></div>'
+        '<div class="msg-item-time">2026-12-30</div></div></div>'
+    )
+    text = json.dumps({'html': html}) + '/*<!-- fetch-stream -->*/'
+    acer = SimpleNamespace(_request=lambda *a, **k: _Resp(text=text))
+    data = MyMessage(acer).notice()
+    assert data[0]['content_url'] == 'https://www.acfun.cn/a/ac1'
+
+
+def test_acfun_get_rank_without_trailing_slash(monkeypatch):
+    class _FakeRank:
+        def __init__(self, acer, cid=None, sub_cid=None, limit=50, date_range=None):
+            self.kwargs = {'cid': cid, 'sub_cid': sub_cid, 'limit': limit, 'date_range': date_range}
+
+    monkeypatch.setattr('acfunsdk.page.AcRank', _FakeRank)
+    acfun = AcFun.__new__(AcFun)
+    acfun.acer = SimpleNamespace()
+    obj = acfun.get('https://www.acfun.cn/rank/list?pcid=-1&cid=-1&range=DAY')
+    assert isinstance(obj, _FakeRank)
+    assert obj.kwargs == {'cid': None, 'sub_cid': None, 'limit': 50, 'date_range': 'DAY'}
+    obj2 = acfun.get('https://www.acfun.cn/rank/list/?pcid=1&cid=2&range=WEEK')
+    assert obj2.kwargs == {'cid': 1, 'sub_cid': 2, 'limit': 50, 'date_range': 'WEEK'}
+
+
+def test_open_with_default_player_command_and_fallback(monkeypatch):
+    import acfunsdk.page.utils as utils_mod
+
+    calls = []
+    monkeypatch.setattr(utils_mod.sys, 'platform', 'win32')
+    monkeypatch.setattr(utils_mod, '_windows_default_player_command',
+                        lambda url: f'"C:\\fake\\player.exe" "{url}"')
+    monkeypatch.setattr(utils_mod.subprocess, 'Popen', lambda cmd, *a, **k: calls.append(cmd) or 'proc')
+    assert utils_mod.open_with_default_player('https://x/y.m3u8') == 'proc'
+    assert calls == ['"C:\\fake\\player.exe" "https://x/y.m3u8"']
+    started = []
+    monkeypatch.setattr(utils_mod, '_windows_default_player_command', lambda url: None)
+    monkeypatch.setattr(utils_mod.os, 'startfile', lambda url: started.append(url), raising=False)
+    assert utils_mod.open_with_default_player('https://x/y.m3u8') is None
+    assert started == ['https://x/y.m3u8']
+    posix_calls = []
+    monkeypatch.setattr(utils_mod.sys, 'platform', 'darwin')
+    monkeypatch.setattr(utils_mod.subprocess, 'Popen', lambda cmds, *a, **k: posix_calls.append(cmds) or 'proc2')
+    assert utils_mod.open_with_default_player('https://x/y.m3u8') == 'proc2'
+    assert posix_calls == [['open', 'https://x/y.m3u8']]
+
+
+def test_video_play_default_and_custom(monkeypatch, tmp_path):
+    import acfunsdk.page.utils as utils_mod
+
+    vi = VideoItem.__new__(VideoItem)
+    vi.raw_data = {
+        'transcodeInfos': [{'qualityType': '1080p'}],
+        'ksPlayJsonHevc': json.dumps({'adaptationSet': [{'representation': [{'qualityType': '1080p', 'url': 'https://cdn/v.m3u8', 'backupUrl': []}]}]}),
+        'ksPlayJson': json.dumps({'adaptationSet': [{'representation': [{'qualityType': '1080p', 'url': 'https://cdn/v2.m3u8', 'backupUrl': []}]}]}),
+        'domainInfos': [],
+    }
+    vi.sub_title = 'P1'
+    vi.parent = 'AcVideo([#1]T)'
+    urls = []
+    monkeypatch.setattr(utils_mod, 'open_with_default_player', lambda url: urls.append(url) or 'default-proc')
+    assert vi.play() == 'default-proc'
+    assert urls == ['https://cdn/v.m3u8']
+    with pytest.raises(FileNotFoundError):
+        vi.play(str(tmp_path / 'missing.exe'))
+    with pytest.raises(ValueError):
+        vi.play(quality=9)
+    exe = tmp_path / 'PotPlayerMini64.exe'
+    exe.write_bytes(b'')
+    popens = []
+    monkeypatch.setattr(utils_mod.subprocess, 'Popen', lambda cmds, **kw: popens.append(cmds) or 'popen')
+    assert vi.play(str(exe), quality=0) == 'popen'
+    assert popens[-1][0] == str(exe)
+    assert popens[-1][1] == 'https://cdn/v.m3u8'
+    assert '/title' in popens[-1]
+    vlc = tmp_path / 'vlc.exe'
+    vlc.write_bytes(b'')
+    vi.play(str(vlc), quality=0, hevc=False)
+    assert popens[-1][1] == 'https://cdn/v2.m3u8'
+    assert '/title' not in popens[-1]

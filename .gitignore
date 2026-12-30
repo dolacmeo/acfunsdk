@@ -146,6 +146,8 @@ fabric.properties
 [Ll]ib64
 [Ll]ocal
 [Ss]cripts
+!/scripts/
+!/scripts/gen_ws_protos.py
 pyvenv.cfg
 .venv
 pip-selfcheck.json

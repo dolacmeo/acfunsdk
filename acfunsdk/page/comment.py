@@ -3,7 +3,7 @@
 import logging
 from .utils import time
 from .utils import AcSource, need_login, rate_sleep
-from ..exceptions import TingBuDong
+from ..exceptions import WabbyWabbo
 
 __author__ = 'dolacmeo'
 
@@ -136,7 +136,7 @@ class AcComment:
             return
         first_page = self._get_data(1, 'comment_floor')
         if first_page.get('result') != 0:
-            raise TingBuDong(f"comment_floor page=1 result={first_page.get('result')!r}")
+            raise WabbyWabbo(f"comment_floor page=1 result={first_page.get('result')!r}")
         self.commentIds = list(first_page.get('commentIds') or [])
         self.commentsMap = dict(first_page.get('commentsMap') or {})
         try:
@@ -153,7 +153,7 @@ class AcComment:
             page += 1
             api_data = self._get_data(page, 'comment_floor')
             if api_data.get('result') != 0:
-                raise TingBuDong(f"comment_floor page={page} result={api_data.get('result')!r}")
+                raise WabbyWabbo(f"comment_floor page={page} result={api_data.get('result')!r}")
             self.commentIds.extend(api_data.get('commentIds') or [])
             self.commentsMap.update(api_data.get('commentsMap') or {})
             rate_sleep(self.acer, 0.5)

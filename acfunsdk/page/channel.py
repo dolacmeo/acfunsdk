@@ -2,7 +2,7 @@
 """栏目（AcChannel）、栏目区块（ChannelBlock）与区块内容（BlockContent）页面对象。"""
 from .utils import json, time, Bs
 from .utils import AcSource, match1
-from ..exceptions import TingBuDong
+from ..exceptions import WabbyWabbo
 from .video import AcVideo
 
 __author__ = 'dolacmeo'
@@ -267,7 +267,7 @@ class AcChannel:
             "t": str(time.time_ns())[:13]
         })
         if not api_req.text.endswith("/*<!-- fetch-stream -->*/"):
-            raise TingBuDong("栏目视频列表响应缺少 fetch-stream 尾标")
+            raise WabbyWabbo("栏目视频列表响应缺少 fetch-stream 尾标")
         api_data = json.loads(api_req.text[:-25])
         api_obj = Bs(api_data.get('html', ''), 'lxml')
         v_datas = list()

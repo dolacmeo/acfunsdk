@@ -5,21 +5,162 @@ on:
     types: [published]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  id-token: write
-
 jobs:
-  publish:
+  preflight:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      can_publish: ${{ steps.check.outputs.can_publish }}
+    env:
+      PYPI_API_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+        with:
+          fetch-depth: 0
+      - name: Check PyPI publishing credentials
+        id: check
+        shell: bash
+        run: |
+          set -uo pipefail
+          can_publish=false
+          method=""
+
+          branch_ok=false
+          if git fetch origin main --quiet 2>/dev/null && git merge-base --is-ancestor "${GITHUB_SHA}" origin/main 2>/dev/null; then
+            branch_ok=true
+          fi
+          if [ "${branch_ok}" != "true" ]; then
+            echo "触发提交不在 main 分支上（ref=${GITHUB_REF:-unknown}），跳过发布。"
+            can_publish=false
+            method="not-main"
+          elif [ -n "${PYPI_API_TOKEN:-}" ]; then
+            echo "PYPI_API_TOKEN 已配置，将使用 API token 发布到 PyPI。"
+            can_publish=true
+            method="token"
+          else
+            echo "PYPI_API_TOKEN 未配置，尝试通过 GitHub OIDC 验证 PyPI trusted publisher..."
+            oidc_token=""
+            if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] && [ -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]; then
+              oidc_response="$(curl -sS -H "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+                "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=pypi" || true)"
+              oidc_token="$(printf '%s' "${oidc_response}" | python3 -c \
+                'import json, sys; print(json.load(sys.stdin).get("value", ""))' 2>/dev/null || true)"
+            else
+              echo "::warning::未获取到 ACTIONS_ID_TOKEN_REQUEST_URL/TOKEN，无法尝试 OIDC（需要 id-token: write 权限）。"
+            fi
+
+            if [ -n "${oidc_token}" ]; then
+              mint_code="$(curl -sS -o /tmp/pypi-mint-token.json -w '%{http_code}' -X POST \
+                -H 'Content-Type: application/json' \
+                --data "{\"token\": \"${oidc_token}\"}" \
+                https://pypi.org/_/oidc/mint-token || true)"
+              echo "PyPI mint-token HTTP 状态码：${mint_code:-000}"
+              if [ "${mint_code:-}" = "200" ]; then
+                can_publish=true
+                method="trusted-publishing"
+              fi
+            fi
+          fi
+
+          if [ "${can_publish}" = "true" ]; then
+            version="$(python3 -c 'import re; print(re.search(r"^version\s*=\s*\"([^\"]+)\"", open("pyproject.toml", encoding="utf-8").read(), re.M).group(1))')"
+            existing_code="$(curl -sS -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/acfunsdk/${version}/json" || true)"
+            if [ "${existing_code:-}" = "200" ]; then
+              echo "acfunsdk ${version} 已存在于 PyPI，跳过发布；请先升级 pyproject.toml 中的 version 再发布新版本。"
+              can_publish=false
+              method="already-published"
+            fi
+          fi
+
+          if [ "${can_publish}" = "true" ]; then
+            echo "can_publish=true" >> "${GITHUB_OUTPUT}"
+            {
+              echo "### PyPI 发布凭据检查通过"
+              echo ""
+              if [ "${method}" = "token" ]; then
+                echo "- 发布方式：GitHub secret \`PYPI_API_TOKEN\`。"
+              else
+                echo "- 发布方式：PyPI Trusted Publishing（GitHub OIDC）。"
+              fi
+            } >> "${GITHUB_STEP_SUMMARY}"
+          elif [ "${method}" = "not-main" ]; then
+            echo "can_publish=false" >> "${GITHUB_OUTPUT}"
+            {
+              echo "### 非 main 分支，已跳过发布"
+              echo ""
+              echo "仅允许从 \`main\` 分支（或其上的 tag）触发 PyPI 发布；当前 ref：\`${GITHUB_REF:-unknown}\`，已跳过 publish job。"
+            } >> "${GITHUB_STEP_SUMMARY}"
+            echo "::notice title=非 main 分支::仅允许从 main 分支发布，当前 ${GITHUB_REF:-unknown} 已跳过发布。"
+          elif [ "${method}" = "already-published" ]; then
+            echo "can_publish=false" >> "${GITHUB_OUTPUT}"
+            {
+              echo "### 当前版本已存在于 PyPI，已跳过发布"
+              echo ""
+              echo "publish job 将被跳过；本次 workflow 不会失败。如需发布新版本，请先升级 \`pyproject.toml\` 中的 \`version\`。"
+            } >> "${GITHUB_STEP_SUMMARY}"
+            echo "::notice title=版本已存在::acfunsdk ${version} 已存在于 PyPI，已跳过发布；请先升级版本号。"
+          else
+            echo "can_publish=false" >> "${GITHUB_OUTPUT}"
+            {
+              echo "### PyPI 发布凭据未配置，已跳过发布"
+              echo ""
+              echo "当前仓库没有可用的 PyPI 发布凭据，publish job 将被跳过；本次 workflow 不会失败。"
+              echo ""
+              echo "请二选一完成配置："
+              echo ""
+              echo "1. **PyPI Trusted Publisher（推荐）**：打开 PyPI 项目 \`acfunsdk\` → **Publishing** → **Add a new trusted publisher**，选择 GitHub Actions 并填写："
+              echo ""
+              echo "   | 字段 | 值 |"
+              echo "   | --- | --- |"
+              echo "   | Owner | \`dolacmeo\` |"
+              echo "   | Repository name | \`acfunsdk\` |"
+              echo "   | Workflow name | \`publish.yml\` |"
+              echo "   | Environment name | （留空） |"
+              echo ""
+              echo "2. **API token（备选）**：在 GitHub 仓库 **Settings → Secrets and variables → Actions** 添加 secret \`PYPI_API_TOKEN\`（PyPI API token）。"
+              echo ""
+              echo "配置完成后重新运行 Publish workflow 即可发布。"
+            } >> "${GITHUB_STEP_SUMMARY}"
+            echo "::warning title=PyPI 发布凭据未配置::需要在 PyPI 项目 acfunsdk 的 Publishing 设置添加 trusted publisher（Owner=dolacmeo、Repository name=acfunsdk、Workflow name=publish.yml、Environment name 留空），或在 GitHub 仓库添加 secret PYPI_API_TOKEN。详见本次运行 Summary。"
+          fi
+          exit 0
+
+  publish:
+    needs: preflight
+    if: needs.preflight.outputs.can_publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PYPI_API_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
         with:
           python-version: "3.10"
       - name: Build distributions
         run: |
           python -m pip install build
           python -m build
-      - name: Publish to PyPI
+      - name: Smoke test wheel in a clean venv
+        run: |
+          python -m venv /tmp/acfunsdk-smoke-venv
+          /tmp/acfunsdk-smoke-venv/bin/python -m pip install dist/*.whl
+          /tmp/acfunsdk-smoke-venv/bin/python -c "import acfunsdk, acfunsdk.ws; print(acfunsdk.Acer, acfunsdk.AsyncAcer, acfunsdk.ws.AcLiveRoom)"
+      - name: Install test dependencies
+        run: python -m pip install -e . pytest
+      - name: Run offline tests
+        run: |
+          ACFUNSDK_SKIP_SOURCE_URLS=1 python -m pytest tests -m "not integration" -q
+      - name: Publish to PyPI (trusted publishing)
+        if: env.PYPI_API_TOKEN == ''
         uses: pypa/gh-action-pypi-publish@release/v1
+      - name: Publish to PyPI (API token)
+        if: env.PYPI_API_TOKEN != ''
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          password: ${{ secrets.PYPI_API_TOKEN }}

@@ -2,7 +2,7 @@
 """辅助页面对象：链接、图片、帮助、站点信息、举报、学院、下载、实验室与放映室。"""
 from .utils import httpx, Bs, json
 from .utils import AcSource, VideoItem, url_complete
-from ..exceptions import TingBuDong
+from ..exceptions import WabbyWabbo
 
 __author__ = 'dolacmeo'
 
@@ -61,7 +61,7 @@ class AcHelp:
         tab_req = httpx.post(AcSource.apis['feedback_tab'], json={"appType": "acfun_m"}, timeout=10)
         tab_data = tab_req.json()
         if tab_data.get("result") != 1:
-            raise TingBuDong(f"feedback_tab result={tab_data.get('result')!r}")
+            raise WabbyWabbo(f"feedback_tab result={tab_data.get('result')!r}")
         for x in tab_data.get("tabFaqs", []):
             if x['tab'] == 'all':
                 self.category = {str(c['id']): c for c in x['faqs']}
@@ -76,7 +76,7 @@ class AcHelp:
                                   json={"appType": "acfun_m", "parentId": parent_id}, timeout=10)
         children_data = children_req.json()
         if children_data.get("result") != 1:
-            raise TingBuDong(f"feedback_children result={children_data.get('result')!r}")
+            raise WabbyWabbo(f"feedback_children result={children_data.get('result')!r}")
         return children_data.get("children")
 
     def get(self, question_id: str):
@@ -85,7 +85,7 @@ class AcHelp:
                                   json={"appType": "acfun_m", "questionId": question_id}, timeout=10)
         question_data = question_req.json()
         if question_data.get("result") != 1:
-            raise TingBuDong(f"feedback_question result={question_data.get('result')!r}")
+            raise WabbyWabbo(f"feedback_question result={question_data.get('result')!r}")
         return question_data
 
 
@@ -432,7 +432,7 @@ class AcScreeningRoom:
         api_req = self.acer._request("GET", AcSource.apis['video_ksplay'], params=param)
         api_data = api_req.json()
         if api_data.get("result") != 0:
-            raise TingBuDong(f"screening video_ksplay result={api_data.get('result')!r}")
+            raise WabbyWabbo(f"screening video_ksplay result={api_data.get('result')!r}")
         return api_data.get("playInfo")
 
     def get_video(self, key: str, num: int):

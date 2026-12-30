@@ -2,7 +2,7 @@
 """视频（AcVideo）页面对象。"""
 from .utils import parse, json, Bs
 from .utils import AcSource, AcDetail, not_404
-from ..exceptions import TingBuDong
+from ..exceptions import WabbyWabbo
 
 
 __author__ = 'dolacmeo'
@@ -95,11 +95,11 @@ class AcVideo(AcDetail):
         param = {"pagelets": ",".join(["pagelet_newrecommend"]), "ajaxpipe": 1}
         api_req = self.acer._request("GET", f"{self.referer}", params=param)
         if not api_req.text.endswith("/*<!-- fetch-stream -->*/"):
-            raise TingBuDong("视频页推荐块响应缺少 fetch-stream 尾标")
+            raise WabbyWabbo("视频页推荐块响应缺少 fetch-stream 尾标")
         page_data = json.loads(api_req.text[:-25])['html']
         recommend_node = Bs(page_data, 'lxml').select_one("#recommendList")
         if recommend_node is None:
-            raise TingBuDong("视频页推荐块缺少 #recommendList")
+            raise WabbyWabbo("视频页推荐块缺少 #recommendList")
         recommend_raw = recommend_node.text
         recommend_data = json.loads(recommend_raw)
         if obj is False:

@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from acfunsdk import Acer
-from acfunsdk.exceptions import AcExploded, TingBuDong
+from acfunsdk.exceptions import AcExploded, WabbyWabbo
 from acfunsdk.page.utils import B64s
 
 
@@ -125,7 +125,7 @@ def test_update_token_and_sleep():
     acer.tokens = {'visitor_st': 'vs'}
     assert acer.update_token({}) == {'acfun.api.visitor_st': 'vs'}
     acer.tokens = {}
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         acer.update_token({})
     acer.interval = 0
     acer._sleep(1)
@@ -152,7 +152,7 @@ def test_cookie_path_and_loading(tmp_path, monkeypatch):
     path.write_bytes(b'not-a-cookie')
     bad_acer = make_acer()
     bad_acer.cookie_dir = str(tmp_path)
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         bad_acer.loading('u')
 
 
@@ -216,7 +216,7 @@ def test_personal_error_paths():
         acer._get_personal()
     acer2 = make_acer()
     acer2._request = lambda *a, **k: _R(_JsonErr())
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         acer2._get_personal()
 
 
@@ -249,5 +249,5 @@ def test_account_helpers():
     assert acer.history(obj=True)['histories'] == [(2, 1)]
     assert acer.history_del_all() is True
     acer._request = lambda *a, **k: _R({'result': 5})
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         acer.history()

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "acfunsdk"
-version = "0.9.9"
+version = "0.10.0"
 description = "acfunsdk - UNOFFICIAL"
 readme = "README.md"
 license = "MIT"
@@ -36,6 +36,10 @@ dependencies = [
     "beautifulsoup4>=4.15.0",
     "packaging>=26.4",
     "brotli>=1.2.1",
+    "websocket-client>=1.9",
+    "pycryptodome>=4.0",
+    "protobuf>=7.37,<8",
+    "filetype>=1.2",
 ]
 
 [project.urls]
@@ -45,7 +49,7 @@ Documentation = "https://github.com/dolaCmeo/acfunsdk"
 "Bug Tracker" = "https://github.com/dolaCmeo/acfunsdk/issues"
 
 [dependency-groups]
-dev = ["pytest>=9.2.0"]
+dev = ["pytest>=9.2.0", "grpcio-tools==1.86.1"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -70,10 +74,22 @@ files = [
     "acfunsdk/page/member.py",
     "acfunsdk/page/message.py",
     "acfunsdk/page/rank.py",
+    "acfunsdk/ws/__init__.py",
+    "acfunsdk/ws/acws.py",
+    "acfunsdk/ws/_ports.py",
+    "acfunsdk/ws/_adapters.py",
+    "acfunsdk/ws/auth.py",
+    "acfunsdk/ws/codec.py",
+    "acfunsdk/ws/connection.py",
+    "acfunsdk/ws/exceptions.py",
+    "acfunsdk/ws/im.py",
+    "acfunsdk/ws/live.py",
+    "acfunsdk/ws/reader.py",
 ]
 
 [tool.ruff]
 target-version = "py310"
+extend-exclude = ["acfunsdk/ws/_proto", "protos"]
 
 [tool.ruff.lint]
 select = ["F", "E9", "B"]
@@ -87,3 +103,6 @@ exclude = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["acfunsdk"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"THIRD_PARTY_NOTICES.md" = "acfunsdk/THIRD_PARTY_NOTICES.md"

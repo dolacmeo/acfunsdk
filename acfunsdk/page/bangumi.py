@@ -3,7 +3,7 @@
 import logging
 from .utils import json, math, time, parse, Bs, Literal
 from .utils import AcSource, AcDetail, not_404, match1
-from ..exceptions import TingBuDong
+from ..exceptions import WabbyWabbo
 
 __author__ = 'dolacmeo'
 
@@ -112,7 +112,7 @@ class AcBangumi(AcDetail):
         param = {"quickViewId": "pagelet_partlist", "ajaxpipe": 1}
         api_req = self.acer._request("GET", f"{AcSource.routes['bangumi']}{aa_num}", params=param)
         if not api_req.text.endswith("/*<!-- fetch-stream -->*/"):
-            raise TingBuDong("番剧 partlist 响应缺少 fetch-stream 尾标")
+            raise WabbyWabbo("番剧 partlist 响应缺少 fetch-stream 尾标")
         api_data = json.loads(api_req.text[:-25])
         v_script = match1(api_data['html'].replace(" ", ""), r"partsData=((?=\{)[^\s]*(?<=\}))\<\/script\>")
         part_list = json.loads(v_script)

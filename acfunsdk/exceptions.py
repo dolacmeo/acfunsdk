@@ -10,7 +10,7 @@ __all__ = (
     'ShuiNi',
     'NiShuiA',
     'LuanJiangHua',
-    'TingBuDong'
+    'WabbyWabbo'
 )
 
 
@@ -64,5 +64,5 @@ class LuanJiangHua(ConnectionRefusedError):
     """乱讲话 (401被服务器拒绝)"""
 
 
-class TingBuDong(ValueError):
-    """听不懂 (数据格式已变更)"""
+class WabbyWabbo(ValueError):
+    """歪比巴卜 (数据格式已变更；疯狂戴夫的口头禅)"""

@@ -1,6 +1,6 @@
 # acfunsdk API 参考
 
-> 适用版本：`0.9.9` · 要求 Python >= 3.10（支持至 3.14）。本参考以当前仓库源码为准（签名通过 `inspect.signature` 与源码逐项核对）。
+> 适用版本：`0.10.0` · 要求 Python >= 3.10（支持至 3.14）。本参考以当前仓库源码为准（签名通过 `inspect.signature` 与源码逐项核对）。
 
 使用示例与场景说明见 [guide.md](guide.md)，开发、测试与发布流程见 [development.md](development.md)。
 
@@ -10,7 +10,7 @@
 - 标注「需登录」的方法在未登录时抛出 `NotInCar`（由 `need_login` 装饰器检查）。账号模块（`acer.message`、`acer.follow`、`acer.favourite`、`acer.album`、`acer.contribute`、`acer.danmaku`、`acer.bananamall`、`acer.fansclub`、`acer.moment`）仅在登录后初始化，访客状态下为 `None`。
 - 标注「`@not_404`」的方法/属性在对象 `is_404=True` 时抛出 `ShuiNi`。
 - 多数列表/详情方法有 `obj: bool = False` 参数：`False` 返回原始 `dict`/`list`，`True` 返回封装后的对象（`AcVideo`、`AcUp`、`Comment` 等）。
-- 网络请求统一经由 `Acer._request()`：GET 可按 `retries` 重试，网络异常映射为 `AcExploded`；页面/接口解析失败通常抛 `TingBuDong`。
+- 网络请求统一经由 `Acer._request()`：GET 可按 `retries` 重试，网络异常映射为 `AcExploded`；页面/接口解析失败通常抛 `WabbyWabbo`。
 
 ## 目录
 
@@ -37,6 +37,7 @@
 - [acfunsdk.page.extra — 辅助类](#acfunsdkpageextra--辅助类)
 - [acfunsdk.page.message — 消息](#acfunsdkpagemessage--消息)
 - [acfunsdk.page.acer — 账号模块](#acfunsdkpageacer--账号模块)
+- [acfunsdk.ws — WebSocket](#acfunsdkws--websocket)
 - [acfunsdk.exceptions — 异常](#acfunsdkexceptions--异常)
 
 ---
@@ -113,18 +114,18 @@ Acer(*, timeout=10, follow_redirects=True, proxy=None, trust_env=True,
 | `get(url_str: str, title=None)` | 页面对象 \| `None` | 等价于 `self.acfun.get(url_str, title)`，按 URL 路由 |
 | `async get_async(url_str: str, title=None)` | 页面对象 \| `None` | `await asyncio.to_thread(self.get, url_str, title)` |
 | `login(username, password, key=None, captcha=None)` | `bool` | 账号密码登录；成功时设置 `is_logined=True`、拉取个人信息并保存 `<cookie_dir>/<username>.cookies`；`key`/`captcha` 用于验证码流程 |
-| `loading(username)` | `None` | 从 `<cookie_dir>/<username>.cookies` 读取 Cookie 并恢复登录态；文件不存在抛 `FileNotFoundError`，格式错误抛 `TingBuDong` |
+| `loading(username)` | `None` | 从 `<cookie_dir>/<username>.cookies` 读取 Cookie 并恢复登录态；文件不存在抛 `FileNotFoundError`，格式错误抛 `WabbyWabbo` |
 | `logout()` | `bool` | 请求退出接口（异常被忽略），关闭旧 client 并重建，清空 `is_logined`、`data`、`tokens`、账号模块并重建 `acfun` |
 | `close()` | `None` | 关闭底层 `httpx.Client` |
 | `signin()` | `bool` | **需登录**；每日签到；`data.get('signIn') is True` 时直接返回 `True`，否则以接口 `result == 0` 为成功 |
 | `acoin()` | `dict \| None` | **需登录**；蕉币账户数据（`result == 0` 返回 `data`，否则 `None`） |
-| `setup_signature(text: str)` | `bool` | **需登录**；修改签名，返回 `result == 0` |
+| `setup_signature(text: str)` | `bool` | **需登录**；修改签名，返回 `result == 0`。平台不支持清空为空字符串/纯空白（返回成功但不生效）；如需“清空”可传入不可见字符（如 `'\u3000'` 全角空格） |
 | `throw_banana(rtype, rid, count: int)` | `bool` | **需登录**；投蕉，`count` 会被夹在 1~5，返回 `result == 0` |
 | `like_add(otype, oid)` | `bool` | **需登录**；点赞，`otype` 为资源类型（`'1'` 番剧映射为 18），返回 `result == 1` |
 | `like_delete(otype, oid)` | `bool` | **需登录**；取消点赞，返回 `result == 1` |
-| `history(page: int = 1, limit: int = 10, obj: bool = False)` | `dict` | **需登录**；浏览历史；`result != 0` 抛 `TingBuDong`；`obj=True` 时把 `histories` 中 `resourceType` 为 1~3 的条目替换为 `acfun.resource(rtype, rid)` 对象（其余类型被丢弃） |
+| `history(page: int = 1, limit: int = 10, obj: bool = False)` | `dict` | **需登录**；浏览历史；`result != 0` 抛 `WabbyWabbo`；`obj=True` 时把 `histories` 中 `resourceType` 为 1~3 的条目替换为 `acfun.resource(rtype, rid)` 对象（其余类型被丢弃） |
 | `history_del_all(rtype: Literal['', '1,2', '3'] = '')` | `bool` | **需登录**；清空历史：`''` 全部、`'1,2'` 视频、`'3'` 文章；返回 `result == 0` |
-| `update_token(data: dict)` | `dict` | 原地更新并返回 `data`：登录时附加 `acfun.midground.api_st = tokens['api_st']`，访客时附加 `acfun.api.visitor_st = tokens['visitor_st']`；缺少对应字段抛 `TingBuDong` |
+| `update_token(data: dict)` | `dict` | 原地更新并返回 `data`：登录时附加 `acfun.midground.api_st = tokens['api_st']`，访客时附加 `acfun.api.visitor_st = tokens['visitor_st']`；缺少对应字段抛 `WabbyWabbo` |
 
 **内部/辅助成员**（文档列出以便扩展与测试）：
 
@@ -179,7 +180,7 @@ AsyncAcer(*, timeout=10, follow_redirects=True, proxy=None, trust_env=True,
 | `async get_async(url_str, title=None)` | 页面对象 \| `None` | `get()` 的别名，保留用于迁移 |
 | `acfun`（property） | `AcFun` | 返回同步 `AcFun` 工厂（通过 `_build_sync_acer()` 复用当前 Cookie/did/tokens） |
 
-**上下文管理与内部方法**：`async __aenter__()` 返回 `self`；`async __aexit__(*exc)` 调用 `close()` 并返回 `False`；`async _ensure_init()` 完成首次初始化并校验 app 页状态码（非 200 抛 `AcExploded`）与 token `result`（非 0 抛 `TingBuDong`）；`_build_sync_acer()` / `async _sync_acer()` 构造或返回同步 facade。
+**上下文管理与内部方法**：`async __aenter__()` 返回 `self`；`async __aexit__(*exc)` 调用 `close()` 并返回 `False`；`async _ensure_init()` 完成首次初始化并校验 app 页状态码（非 200 抛 `AcExploded`）与 token `result`（非 0 抛 `WabbyWabbo`）；`_build_sync_acer()` / `async _sync_acer()` 构造或返回同步 facade。
 
 ```python
 import asyncio
@@ -226,6 +227,7 @@ asyncio.run(main())
 | `AcSearch(keyword: str \| None = None, s_type: str \| None = None)` | `AcSearch` | 搜索 |
 | `AcUp(uid)` | `AcUp` | UP 主 |
 | `AcLiveUp(uid, data=None)` | `AcLiveUp` | 直播间/主播（`data` 可预填） |
+| `AcIM(**kwargs)` | `AcIM` | 私信 WebSocket 客户端（需登录；参数透传给 `AcIM`，含 `user_agent`） |
 | `AcArticle(ac_num, data=None)` | `AcArticle` | 文章（`data` 可预填） |
 | `AcVideo(ac_num, data=None)` | `AcVideo` | 视频（`data` 可预填） |
 | `AcBangumi(aa_num, data=None)` | `AcBangumi` | 番剧（`data` 可预填） |
@@ -268,7 +270,7 @@ AcDetail(acer, rtype: str | int, rid: str | int, data: dict | None = None)
 | `view_count` / `like_count` / `stow_count` / `banana_count` / `share_count` | `int`（property） | 分别读取 `viewCount` / `likeCount` / `stowCount` / `bananaCount` / `shareCount`，缺失为 0（`AcBangumi` 覆写为 `playCount`/`bangumiLikeCount`/`stowCount`/`bananaCount`/`commentCount`，`AcAlbum` 覆写 `view_count`=`viewsCount`、`stow_count`=`stowCount`） |
 | `comment_count` | `int`（property） | 读取 `commentCountRealValue`，缺失为 0 |
 | `create_time` | `datetime`（property） | 由 `createTimeMillis` 转换，缺失时使用当前时间 |
-| `parse_page_text(objname: str, text: str)` | `classmethod -> dict` | 按 `objname` 从页面文本提取内嵌 JSON；番剧返回 `{'data': ..., 'list': ...}`；解析失败抛 `TingBuDong` |
+| `parse_page_text(objname: str, text: str)` | `classmethod -> dict` | 按 `objname` 从页面文本提取内嵌 JSON；番剧返回 `{'data': ..., 'list': ...}`；解析失败抛 `WabbyWabbo` |
 | `loading()` | `None` | 请求 `referer` 页面并解析；非 2xx 时置 `is_404=True` 并返回 `False`；成功后填充 `page_text`/`page_obj`/`pagelets`/`raw_data`，绑定方法并调用 `loading_more()` |
 | `loading_more()` | `None` | 子类扩展钩子（基类为空） |
 | `save_all()` | 保存结果 | 调用 `acsaver` 保存当前资源；未配置时抛 `ImportError` |
@@ -311,8 +313,8 @@ VideoItem(acer, video_id: int, sub_title: str, referer: str, parent)
 | `parent` | `AcVideo \| AcBangumi` | 所属内容对象 |
 | `raw_data` | `dict` | 播放信息（`playInfo`） |
 | `quality` | `list`（property） | `raw_data['transcodeInfos']` 清晰度列表（每项含 `qualityType`、`sizeInBytes`、`hdr` 等） |
-| `m3u8_url(quality: int \| str = 0, hevc: bool = True, only_url: bool = True)` | `tuple[str, list] \| dict \| None` | 取播放地址。`quality` 可为清晰度下标（`int`）或 `qualityType` 字符串（如 `'1080p'`）；`only_url=True` 返回 `(url, backupUrl列表)` 元组；`only_url=False` 返回包含 `qualityType`、`url`、`backupUrl` 等的字典。缺少播放数据/清晰度抛 `TingBuDong`，越界或未知清晰度抛 `ValueError`，`quality` 为其他类型返回 `None` |
-| `play(potplayer_path: os.PathLike \| str, quality: int \| str = '1080p', hevc: bool = True)` | `subprocess.Popen` | 调用本机 PotPlayer 播放；路径不存在抛 `FileNotFoundError`；`quality` 不存在抛 `ValueError` |
+| `m3u8_url(quality: int \| str = 0, hevc: bool = True, only_url: bool = True)` | `tuple[str, list] \| dict \| None` | 取播放地址。`quality` 可为清晰度下标（`int`）或 `qualityType` 字符串（如 `'1080p'`）；`only_url=True` 返回 `(url, backupUrl列表)` 元组；`only_url=False` 返回包含 `qualityType`、`url`、`backupUrl` 等的字典。缺少播放数据/清晰度抛 `WabbyWabbo`，越界或未知清晰度抛 `ValueError`，`quality` 为其他类型返回 `None` |
+| `play(player_path: os.PathLike \| str \| None = None, quality: int \| str = '1080p', hevc: bool = True)` | `subprocess.Popen \| None` | 播放指定清晰度。`player_path=None` 时使用系统默认播放器（Windows 读取 `.m3u/.m3u8/.mp4` 默认关联命令，读不到时 `os.startfile`；macOS `open`；其他 `xdg-open`）；传入路径时调用该播放器（文件名含 `potplayer` 时附带 `/title`）。路径不存在抛 `FileNotFoundError`；`quality` 不存在抛 `ValueError` |
 | `scenes` | `dict \| None`（property） | 视频雪碧图与时间点：`{'sprite_images': [...], 'pos': [[开始, 结束, 'x,y,w,h', 图片下标], ...]}`；接口失败返回 `None` |
 | `hotspot` | `dict \| None`（property） | 视频热力图分布 `hotSpotDistribution`；接口失败返回 `None` |
 | `loading()` | `None` | 重新请求 `video_ksplay` 接口刷新 `raw_data` |
@@ -342,7 +344,7 @@ AcVideo(acer, rid: str | int, data: dict | None = None)
 | `video(index: int = 0)` | `VideoItem` | 取第 `index` 个分 P（从 0 开始）；越界抛 `IndexError`；`@not_404` |
 | `mobile_url` | `str`（property） | `https://scan.acfun.cn/vd/{ac号}` |
 | `mobile_qrcode` | `str`（property） | 移动端页面二维码 URL |
-| `recommends(obj: bool = False)` | `list \| None` | 相关推荐；`obj=False` 返回原始 dict 列表，`obj=True` 返回 `AcVideo` 列表；响应缺少 fetch-stream 尾标或 `#recommendList` 时抛 `TingBuDong`；`@not_404` |
+| `recommends(obj: bool = False)` | `list \| None` | 相关推荐；`obj=False` 返回原始 dict 列表，`obj=True` 返回 `AcVideo` 列表；响应缺少 fetch-stream 尾标或 `#recommendList` 时抛 `WabbyWabbo`；`@not_404` |
 | `AcChannel()` | `AcChannel \| None` | 所在频道；404 返回 `None` |
 | `up()` / `up_uid` / `up_name` | 见 `AcDetail` | 作者信息 |
 | `comment()` / `like(on_off)` / `favorite(on_off)` / `banana(count)` / `report(...)` | 见 `AcDetail` | 交互 |
@@ -427,7 +429,7 @@ AcBangumi(acer, rid: str | int, data: dict | None = None)
 | `cover_image(v_or_h: Literal['v', 'h', 'V', 'H'] = 'h')` | `str \| None` | 读取 `bangumiCoverImage{H/V}` |
 | `video(index: int = 0)` | `VideoItem` | 取第 `index` 集；越界抛 `IndexError`；`@not_404` |
 | `season(obj: bool = False)` | `list \| None` | 关联番剧 `relatedBangumis`；`obj=True` 返回 `AcBangumi` 列表；`@not_404` |
-| `get_part_list(aa_num: str \| None = None)` | `list` | `aa_num` 为 `None` 时返回 `bangumi_list['items']`；否则请求 `pagelet_partlist` 解析 `partsData['items']`，响应异常抛 `TingBuDong` |
+| `get_part_list(aa_num: str \| None = None)` | `list` | `aa_num` 为 `None` 时返回 `bangumi_list['items']`；否则请求 `pagelet_partlist` 解析 `partsData['items']`，响应异常抛 `WabbyWabbo` |
 | `get_video(...)` / `comment()` / `like(on_off)` / `favorite(on_off)` / `banana(count)` / `report(...)` | 见 `AcDetail` | |
 
 #### `AcBangumiList`
@@ -552,7 +554,7 @@ LiveItem(acer, uid: int, parent)
 | `title` | `str`（property） | 开播时返回 `caption`，未开播返回 `'当前主播未开播'` |
 | `start_time` | `str`（property） | 开播时间 `YYYY-MM-DD HH:MM:SS`；未开播返回 `'????????'` |
 | `m3u8_url(quality: int \| str = -1, only_url: bool = True)` | `str \| dict \| None` | 未开播抛 `RuntimeError`；`quality=-1` 取 `defaultSelect` 档，`quality` 为下标取对应档；`only_url=True` 返回 URL 字符串，`False` 返回该档字典；下标无效返回 `None` |
-| `play(potplayer_path: os.PathLike \| str, quality: int \| str = -1)` | `subprocess.Popen` | 调用 PotPlayer 播放；未开播抛 `RuntimeError`，路径不存在抛 `FileNotFoundError` |
+| `play(player_path: os.PathLike \| str \| None = None, quality: int \| str = -1)` | `subprocess.Popen \| None` | 播放直播。`player_path=None` 时使用系统默认播放器（规则同上）；传入路径时调用该播放器（文件名含 `potplayer` 时附带 `/title`）。未开播抛 `RuntimeError`，路径不存在抛 `FileNotFoundError`，无效清晰度抛 `ValueError` |
 
 ### `AcLiveUp`
 
@@ -579,13 +581,14 @@ AcLiveUp(acer, uid: int | str, data: dict | None = None)
 | `past_time` | `int`（property） | 距开播的毫秒数；`createTime` 缺失返回 `-1` |
 | `contents(obj: bool = False)` | `dict \| list[AcVideo]` | 主播投稿；`obj=False` 返回原始 JSON，`obj=True` 返回 `contributeList.feed` 中的 `AcVideo` 列表 |
 | `my_balance()` | `dict` | `{'acb': ..., 'banana': ...}` 余额 |
-| `medal_info()` | `dict` | 勋章信息；接口 `result != 0` 抛 `TingBuDong` |
+| `medal_info()` | `dict` | 勋章信息；接口 `result != 0` 抛 `WabbyWabbo` |
 | `push_danmaku(content: str)` | `bool` | 发送直播弹幕；未开播返回 `False`，成功为 `result == 1`（需登录态） |
 | `like(times: int, max_retry: int = 10)` | `bool` | 连续点赞 `times` 次，每次间隔 1 秒，失败重试至 `max_retry`；未开播返回 `False`，全部成功返回 `True`，重试耗尽返回 `False` |
 | `gift_list()` | `dict \| bool` | 礼物字典（键为 `giftId` 字符串）；未开播返回 `False` |
 | `send_gift(gift_id: int, size: int, times: int = 1, max_retry: int = 10)` | `bool` | 送礼；会校验礼物存在、批量数量合法、余额充足；未开播、校验失败或重试耗尽返回 `False`，全部成功返回 `True` |
 | `report_host(code: int, reason: str \| None = None)` | `dict` | **需登录**；举报主播，`code` 须在 `report_data['host']` 码表内，否则抛 `ValueError` |
 | `report_audience(code: int, reason: str \| None = None)` | `dict` | **需登录**；举报观众，`code` 须在 `report_data['audience']` 码表内 |
+| `watch(*, on_event=None, filters=None, auto_reconnect=True, log_path=None, gift_provider=None, request_timeout=10.0, max_queue_size=0, origin=None, ws_links=None, user_agent=None, cookie=None)` | `AcLiveRoom` | 创建直播 WS 会话；未开播抛 `RuntimeError`；`with` 进入时启动并等待 EnterRoomAck；`user_agent` 透传 WS 握手 `User-Agent`，默认取 `AcSource.websocket_user_agent`；`cookie` 可选透传 WS 握手 Cookie |
 
 ---
 
@@ -608,7 +611,7 @@ AcComment(acer, rtype: str | int, rid: str | int, main=None)
 | `hot_comments` / `root_comments` / `sub_comments` / `commentIds` / `commentsMap` | 实例属性 | 热评列表、主楼列表、子评论字典、楼层 id 列表、楼层评论字典 |
 | `referer` | `str`（property） | `self.main.referer` |
 | `get_all_comments(limit: int \| None = None, max_pages: int \| None = None)` | `None` | 分页拉取全部热评/主楼/子评论并写入上述属性；`limit` 为兼容旧参数（限制主楼最大页数，不是评论条数），`max_pages` 同义且优先；接口 `result != 0` 时记录 warning 并停止；子评论按 `pcursor` 翻页（等待间隔取 `acer.interval`，默认 0.1s） |
-| `get_all_floors(limit: int \| None = None, max_pages: int \| None = None)` | `None` | 楼层模式：填充 `commentIds` 与 `commentsMap`；`limit`/`max_pages` 限制最大页数（`max_pages` 优先）；后续页 `result != 0` 抛 `TingBuDong` |
+| `get_all_floors(limit: int \| None = None, max_pages: int \| None = None)` | `None` | 楼层模式：填充 `commentIds` 与 `commentsMap`；`limit`/`max_pages` 限制最大页数（`max_pages` 优先）；后续页 `result != 0` 抛 `WabbyWabbo` |
 | `add(content: str, reply_id: str \| int \| None = None)` | `bool` | **需登录**；发表评论，返回 `result == 0` |
 | `delete(floor: int)` | `bool` | **需登录**；删除 `root_comments` 中指定楼层的评论；找不到返回 `False` |
 | `hot()` | `list[Comment]` | 热评 `Comment` 列表 |
@@ -740,7 +743,7 @@ AcChannel(acer, cid)
 | `blocks()` | `list[ChannelBlock] \| None` | 主频道的内容区块；cid 63 取 `raw_data['article']['blockList']`，其他取 `raw_data['channel']['blockList']`；非主频道返回 `None` |
 | `ranks(limit: int = 50, date_range: str = None)` | `AcRank` | 频道排行；主频道用 `cid`，子频道用父频道 cid + 子 cid |
 | `articles()` | `AcWen \| None` | 仅 `ctype == 'wen'` 时可用；cid 63 返回 `AcWen()`，其他文章子频道按 `realms` 构造 `AcWen(rids)` |
-| `videos(page: int = 1, sortby: str \| None = None, duration: str \| None = None, datein: str \| None = None, obj: bool = True)` | `list \| None` | 仅 `ctype == 'videos'` 时可用（主频道视频列表不在本方法内）；参数非法抛 `ValueError`；响应缺少 fetch-stream 尾标抛 `TingBuDong`；`obj=True` 返回 `AcVideo` 列表，`False` 返回 dict 列表 |
+| `videos(page: int = 1, sortby: str \| None = None, duration: str \| None = None, datein: str \| None = None, obj: bool = True)` | `list \| None` | 仅 `ctype == 'videos'` 时可用（主频道视频列表不在本方法内）；参数非法抛 `ValueError`；响应缺少 fetch-stream 尾标抛 `WabbyWabbo`；`obj=True` 返回 `AcVideo` 列表，`False` 返回 dict 列表 |
 
 `videos()` 参数可选值：
 
@@ -795,7 +798,7 @@ AcSearch(acer, keyword: str | None = None, s_type: str | None = None)
 | `keyword` / `search_type` / `hot_keywords` | 实例属性 | 关键词、搜索类型、热词接口返回 |
 | `reqID` / `result_raw` / `result_obj` | 实例属性 | 请求序号、最近一次响应 JSON、解析树 |
 | `referer` | `str`（property） | 搜索结果页 URL |
-| `page(num=1, sortby: int = 1, channel_id: int = 0)` | `list` | 搜索一页；`sortby` 超出 1~5 回退为 1；响应缺少 fetch-stream 尾标抛 `TingBuDong`；按 DOM 返回 `AcVideo` / `AcArticle` / `AcAlbum` / `AcBangumi` / `AcUp` 列表（可能为空列表） |
+| `page(num=1, sortby: int = 1, channel_id: int = 0)` | `list` | 搜索一页；`sortby` 超出 1~5 回退为 1；响应缺少 fetch-stream 尾标抛 `WabbyWabbo`；按 DOM 返回 `AcVideo` / `AcArticle` / `AcAlbum` / `AcBangumi` / `AcUp` 列表（可能为空列表） |
 
 ---
 
@@ -835,9 +838,9 @@ AcDoodle(acer, doodle_id: str)
 | `doodle_id` / `doodle_title` / `raw_data` / `page_obj` | 实例属性 | 涂鸦 id、页面标题、解析后的 `__schema__`、页面解析树 |
 | `doodle_bg` / `doodle_video` / `doodle_image` / `doodle_text` / `doodle_button` / `doodle_vote` | 实例属性 | 背景、视频、图片（按 offset-y 排序）、文本、按钮、投票组件数据 |
 | `referer` | `str`（property） | `https://hd.acfun.cn/doodle/{id}.html` |
-| `loading()` | `None` | 请求页面并解析 `__schema__`；缺少数据或 JSON 解析失败抛 `TingBuDong` |
-| `vote_data()` | `dict \| None` | 无投票组件返回 `None`；否则请求投票数据，`result != 1` 抛 `TingBuDong` |
-| `comment_feed(pcursor: str \| None = None)` | `dict \| None` | 获取涂鸦评论流；`result != 1` 抛 `TingBuDong` |
+| `loading()` | `None` | 请求页面并解析 `__schema__`；缺少数据或 JSON 解析失败抛 `WabbyWabbo` |
+| `vote_data()` | `dict \| None` | 无投票组件返回 `None`；否则请求投票数据，`result != 1` 抛 `WabbyWabbo` |
+| `comment_feed(pcursor: str \| None = None)` | `dict \| None` | 获取涂鸦评论流；`result != 1` 抛 `WabbyWabbo`。依赖活动页面挂载的 `PcAcfunComment` 组件与 `zt.gifshow.com/rest/zt/comment/list` 接口；实测该接口当前返回 502（页面显示“获取评论信息失败”），且部分活动未挂载评论组件（页面无评论区） |
 
 ---
 
@@ -878,9 +881,9 @@ AcHelp()
 | `banner` | 类属性 `str` | 帮助页 banner 图片 URL |
 | `category` / `hots` | 实例属性 | 分类字典（id → 分类）与常见问题分组 |
 | `referer` | `str`（property） | `https://www.acfun.cn/about/help` |
-| `loading()` | `None` | 拉取分类与热词；`result != 1` 抛 `TingBuDong` |
-| `tab(parent_id: str)` | `list \| None` | 某分类下的问题列表；`parent_id` 不在 `category` 返回 `None`；`result != 1` 抛 `TingBuDong` |
-| `get(question_id: str)` | `dict` | 问题详情；`result != 1` 抛 `TingBuDong` |
+| `loading()` | `None` | 拉取分类与热词；`result != 1` 抛 `WabbyWabbo` |
+| `tab(parent_id: str)` | `list \| None` | 某分类下的问题列表；`parent_id` 不在 `category` 返回 `None`；`result != 1` 抛 `WabbyWabbo` |
+| `get(question_id: str)` | `dict` | 问题详情；`result != 1` 抛 `WabbyWabbo` |
 
 ### `AcInfo`
 
@@ -1048,9 +1051,9 @@ MyFansClub(acer)
 | 成员 | 类型/签名 | 说明 |
 | --- | --- | --- |
 | `referer` | `str`（property） | `https://www.acfun.cn/medallist` |
-| `medal_list()` | `list \| None` | 我的守护团勋章列表 `medalList`；`result != 0` 抛 `TingBuDong` |
-| `medal_info(uid: str \| int)` | `dict` | 指定主播的勋章信息；`result != 0` 抛 `TingBuDong` |
-| `medal_wear(uid: str \| int, on_off: bool)` | `dict` | 佩戴（`True`）/卸下（`False`）勋章；`result != 0` 抛 `TingBuDong` |
+| `medal_list()` | `list \| None` | 我的守护团勋章列表 `medalList`；`result != 0` 抛 `WabbyWabbo` |
+| `medal_info(uid: str \| int)` | `dict` | 指定主播的勋章信息；`result != 0` 抛 `WabbyWabbo` |
+| `medal_wear(uid: str \| int, on_off: bool)` | `dict` | 佩戴（`True`）/卸下（`False`）勋章；`result != 0` 抛 `WabbyWabbo` |
 
 ### `MyFollow`（`acer.follow`）
 
@@ -1082,7 +1085,7 @@ MyFavourite(acer)
 | `folders` / `default_fid` | `list` / 任意 | 收藏夹列表与默认收藏夹 id（第一个） |
 | `referer` | `str`（property） | `https://www.acfun.cn/member/favourite` |
 | `add(rtype: int, rid: str, fids: str \| None = None)` | `bool` | 收藏；`rtype` 为 `2` 时映射为 `9`（视频）；视频（`rtype==9`）会带 `addFolderIds`（默认 `default_fid`）；返回 `result == 0` |
-| `cancel(rtype: int, rid: str, fids: str \| None = None)` | `bool` | 取消收藏；对应 `delFolderIds` |
+| `cancel(rtype: int, rid: str, fids: str \| None = None)` | `bool` | 取消收藏；视频（`rtype=2`，接口类型 9）走 `favorite/resource/remove`（`delFolderIds`，为空时用 `default_fid`）；番剧/文章/合辑走 `unFavorite`（`resourceIds` + `resourceType`） |
 | `video_groups()` | `list \| None` | 刷新视频收藏夹并更新 `folders`/`default_fid`；失败返回 `None` |
 | `video_group_add(name: str)` | `bool` | 新建视频收藏夹 |
 | `video_group_rename(fid: int \| str, name: str)` | `bool` | 重命名视频收藏夹 |
@@ -1101,11 +1104,11 @@ MyAlbum(acer)
 | 成员 | 类型/签名 | 说明 |
 | --- | --- | --- |
 | `referer` | `str`（property） | `https://www.acfun.cn/member/album` |
-| `list(page: int = 1, size: int = 10)` | `dict` | 我的收藏合集列表；`result != 0` 抛 `TingBuDong` |
-| `add(title: str, rtype: Literal[2, 3], cover: str, intro: str, status: Literal[1, 2])` | 任意 | 新建合集，返回 `arubamuId`；`result != 0` 抛 `TingBuDong` |
+| `list(page: int = 1, size: int = 10)` | `dict` | 我的收藏合集列表；`result != 0` 抛 `WabbyWabbo` |
+| `add(title: str, rtype: Literal[2, 3], cover: str, intro: str, status: Literal[1, 2])` | 任意 | 新建合集，返回 `arubamuId`；`result != 0` 抛 `WabbyWabbo` |
 | `remove(album_id: str \| int)` | `bool` | 删除合集，返回 `result == 0` |
 | `update(album_id: str \| int, title: str, rtype: Literal[2, 3], cover: str, intro: str, status: Literal[1, 2])` | `bool` | 修改合集，返回 `result == 0` |
-| `get_contents(album_id: str \| int, page: int = 1, size: int = 10)` | `dict` | 合集内容；`result != 0` 抛 `TingBuDong` |
+| `get_contents(album_id: str \| int, page: int = 1, size: int = 10)` | `dict` | 合集内容；`result != 0` 抛 `WabbyWabbo` |
 | `contents_add(album_id: str \| int, rtype: Literal[2, 3], rids: str \| list)` | `bool` | 添加内容；`rids` 可为逗号分隔字符串或列表；返回 `result == 0` |
 | `contents_del(album_id: str \| int, rids: str \| list)` | `bool` | 移除内容；返回 `result == 0` |
 
@@ -1134,15 +1137,15 @@ MyDanmaku(acer)
 | 成员 | 类型/签名 | 说明 |
 | --- | --- | --- |
 | `referer` | `str`（property） | `https://member.acfun.cn/inter-active/danmaku-manage` |
-| `advance_config()` | `dict` | 高级弹幕配置；`result != 0` 抛 `TingBuDong` |
+| `advance_config()` | `dict` | 高级弹幕配置；`result != 0` 抛 `WabbyWabbo` |
 | `advance_setup(n: Literal['1', '2', '3', '4', 1, 2, 3, 4])` | `bool` | 设置高级弹幕权限：1 任何人、2 仅限粉丝、3 仅限互相关注、4 关闭；返回 `result == 0` |
-| `forbidden_words()` | 任意 | 屏蔽词数据 `data`；`result != 0` 抛 `TingBuDong` |
+| `forbidden_words()` | 任意 | 屏蔽词数据 `data`；`result != 0` 抛 `WabbyWabbo` |
 | `forbidden_add(words: str)` | `bool` | 添加屏蔽词 |
 | `forbidden_del(words: str)` | `bool` | 删除屏蔽词 |
-| `advance_list(page: int = 1, ac_num: int \| str \| None = None, vid: int \| str \| None = None, search: str \| None = None)` | `dict` | 高级弹幕列表；`ac_num`→`dougaId`，`vid`→`videoId`，`search`→`danmakuText`；`result != 0` 抛 `TingBuDong` |
-| `danmaku_list(page: int = 1, ac_num: int \| str \| None = None, vid: int \| str \| None = None, search: str \| None = None)` | `dict` | 普通弹幕列表；参数同上；`result != 0` 抛 `TingBuDong` |
-| `danmaku_protect(ac_num: int \| str, danmaku_id: int \| str, on_off: bool = True)` | `dict` | 保护/取消保护弹幕（`rank` 9/5）；`result != 0` 抛 `TingBuDong` |
-| `danmaku_del(danmaku_ids: int \| str)` | `dict` | 删除弹幕（`danmakuIdList`）；`result != 0` 抛 `TingBuDong` |
+| `advance_list(page: int = 1, ac_num: int \| str \| None = None, vid: int \| str \| None = None, search: str \| None = None)` | `dict` | 高级弹幕列表；`ac_num`→`dougaId`，`vid`→`videoId`，`search`→`danmakuText`；`result != 0` 抛 `WabbyWabbo` |
+| `danmaku_list(page: int = 1, ac_num: int \| str \| None = None, vid: int \| str \| None = None, search: str \| None = None)` | `dict` | 普通弹幕列表；参数同上；`result != 0` 抛 `WabbyWabbo` |
+| `danmaku_protect(ac_num: int \| str, danmaku_id: int \| str, on_off: bool = True)` | `dict` | 保护/取消保护弹幕（`rank` 9/5）；仅 UP 主自有视频可调整弹幕级别；成功返回 dict，失败（含 `errMsg` 结构）抛带错误码与信息的 `WabbyWabbo`（无权限时服务端返回 `128014`） |
+| `danmaku_del(danmaku_ids: int \| str)` | `dict` | 删除弹幕（`danmakuIdList`）；成功返回 dict，失败（含 `errMsg` 结构）抛带错误码与信息的 `WabbyWabbo` |
 
 ### `BananaMall`（`acer.bananamall`）
 
@@ -1153,16 +1156,85 @@ BananaMall(acer)
 | 成员 | 类型/签名 | 说明 |
 | --- | --- | --- |
 | `referer` | `str`（property） | `https://www.acfun.cn/member/mall` |
-| `shop_list(page: int = 1, size: int = 30, stype: Literal[1, 2, 3] = 1, asc: bool = False)` | `dict` | 商城列表；`result != 0` 抛 `TingBuDong` |
-| `my_items(page: int = 1, size: int = 30)` | `dict` | 我的商品；`result != 0` 抛 `TingBuDong` |
+| `shop_list(page: int = 1, size: int = 30, stype: Literal[1, 2, 3] = 1, asc: bool = False)` | `dict` | 商城列表；`result != 0` 抛 `WabbyWabbo` |
+| `my_items(page: int = 1, size: int = 30)` | `dict` | 我的商品；`result != 0` 抛 `WabbyWabbo` |
 | `set_item(pid: int, on_off: bool = True)` | `bool` | 上架/下架商品；返回 `result == 0` |
 | `my_orders()` | 不返回 | 当前直接抛 `PermissionError('接口未知：缺少足够样本获取翻页接口请求')` |
 
 ---
 
+## acfunsdk.ws — WebSocket
+
+WS 能力位于独立子包 `acfunsdk.ws`，默认安装即可使用；`import acfunsdk` 不会加载 WS 依赖。直播发送弹幕/点赞/送礼仍走 HTTP。
+
+### `AcLiveUp.watch(...)` / `AcLiveRoom`
+
+`AcLiveRoom`（`acfunsdk.ws.AcLiveRoom`）是直播主入口，由 `AcLiveUp.watch()` 创建；也可直接构造或通过 `enter_room(uid)` 使用旧版阻塞入口。
+
+- 构造参数支持 `ws_links`、`origin`、`user_agent`、`cookie`、`on_event`、`max_reconnect_attempts`、`max_queue_size`、`reconnect_delay`、`transport_factory` 等。`origin` 默认取 `AcSource.websocket_origin`，`user_agent: str | None = None` 默认取 `AcSource.websocket_user_agent`，均透传到 WS 握手；`cookie` 可选透传 WS 握手 Cookie；握手只发送单个 `Origin` 头。
+- `max_reconnect_attempts=0` 表示不限制重连次数（直播与 IM 统一；IM 默认 5）。
+- `events()` 是普通方法：调用时若已设置 `on_event` 立即抛 `ValueError`；否则返回迭代器。正常关闭/直播结束（`LIVE_CLOSED`/`LIVE_BANNED`/ticket 耗尽/主动 `close()`）迭代器正常结束；不可恢复错误（重连耗尽、登录被拒/禁用等）会先产出 `error`/`status` 事件，再抛出对应 WS 异常（`WSConnectionError`/`WSRemoteError`/`WSProtocolError`）。`on_event` 模式下错误只通过 `error`/`status` 事件回调呈现。
+
+| 成员 | 类型/签名 | 说明 |
+| --- | --- | --- |
+| `start(timeout=None)` | `AcLiveRoom` | 连接、注册并进房，等待 EnterRoomAck；未开播/无票抛 `RuntimeError`，连接/协议失败抛 WS 异常 |
+| `events()` | `Iterator[LiveEvent]` | 普通方法，逐条产出直播事件；设置 `on_event` 时调用立即抛 `ValueError`；正常关闭/直播结束时正常结束；不可恢复错误先产出 `error`/`status` 事件再抛对应 WS 异常 |
+| `close()` | `None` | 停止心跳，尽力发送 UserExit/Unregister 并释放连接；主动关闭使 `events()` 正常结束 |
+| `join(timeout=None)` | `bool` | 等待会话关闭 |
+| `connected` / `is_open` | `bool`（property） | 注册完成 / EnterRoomAck 已收到且未关闭 |
+| `dropped_events` | `int`（property） | 队列上限导致的丢弃数 |
+| `enter_room(uid)` | `bool` | 旧版兼容入口：加载直播间、启动并阻塞运行 |
+| `reader(seq_id, command, result)` / `output(seq_id, command, result)` | `None` | 旧版兼容回调；`reader` 会被调用（旧命令格式），默认把 `LivePush.*` 转发给 `output`；子类可覆盖 |
+
+`LiveEvent`：`kind`（`action`/`state`/`notify`/`status`/`error`/`raw`）、`signal`、`payload`（解析后的 dict 或 `None`）、`raw_data`、`received_at`、`message_type`；`signal_path` 返回完整 signal 路径。
+
+### `AcLiveReader` / `AcLiveScreen` / `AcLiveDanmaku`
+
+| 类 | 说明 |
+| --- | --- |
+| `AcLiveReader(**config)` | 旧版文本格式化器；支持 `filters`、`output_temp`、`type_name`、`time_tans`、`userid_only`、`gift`；实例状态隔离 |
+| `AcLiveScreen(acer, ws_links=None, ...)` | 旧版屏幕输出：`enter_room(uid, msg_temp=None, filters=None)`、`display(data)` |
+| `AcLiveDanmaku(acer, ws_links=None, ...)` | 旧版评论落盘：`enter_room(uid, log_path)`，文件名 `{uid}_{createTime}.log` |
+
+### `AcFun.AcIM(...)` / `AcIM`
+
+`AcIM`（`acfunsdk.ws.AcIM`）需要登录；`acer.acfun.AcIM()` 未登录抛 `NotInCar`。注册后自动发送 `ClientConfigGet + Message.Session` 并缓存会话。
+
+> 验证状态（2026-12-30）：IM 的 6 个方法已用真实登录态验证。`Message.Send` 的真实响应为 `SendMessageResponse`（`clientSeqId`/`messageTimestamp`/`seqId`/`content` 等），`send_text`/`send_image` 返回该 dict；`pull_messages` 请使用会话的 `maxSeqId` 作为 `max_seq`（`maxSeq=0` 时服务端可能返回 `20001` 参数错误）。
+
+- 构造参数支持 `ws_links`、`origin`、`user_agent`、`cookie`、`on_event`、`max_reconnect_attempts`（默认 5）、`max_queue_size`、`image_uploader` 等；`user_agent: str | None = None` 默认取 `AcSource.websocket_user_agent` 并透传到 WS 握手 `User-Agent`，`origin` 默认取 `AcSource.websocket_origin`；`max_reconnect_attempts=0` 表示不限制重连次数。
+- `events()` 是普通方法：调用时若已设置 `on_event` 立即抛 `ValueError`；否则返回迭代器。正常关闭/终态迭代器正常结束；不可恢复错误（重连耗尽、登录被拒/禁用等）会先产出 `error`/`status` 事件，再抛出对应 WS 异常（`WSConnectionError`/`WSRemoteError`/`WSProtocolError`）。`on_event` 模式下错误只通过 `error`/`status` 事件回调呈现。
+- `AcIM.reader` 兼容回调在独立线程执行，第三参为业务 dict。
+
+| 成员 | 类型/签名 | 说明 |
+| --- | --- | --- |
+| `get_sessions(refresh=False)` | `dict` | 获取私信会话列表；未启动时自动注册；已就绪返回缓存，`refresh=True` 强制重新请求；旧名 `im_get_sessions()` |
+| `open_session(uid)` | `dict` | 创建/打开与指定用户的会话；旧名 `im_session_start(uid)` |
+| `close_session(uid)` | `bool` | 关闭会话；旧名 `im_session_close(uid)` |
+| `pull_messages(uid, min_seq, max_seq, count=20)` | `dict` | 拉取历史私信，默认 `count=20`；旧名 `im_pull_message(...)`（默认 `count=10`） |
+| `send_text(uid, content)` | `dict` | 发送文本私信，返回 `SendMessageResponse` dict（`clientSeqId`/`messageTimestamp`/`seqId`/`content` 等）；旧名 `im_send(uid, content)` |
+| `send_image(uid, image_data)` | `dict` | 上传并发送图片私信，返回 `SendMessageResponse` dict；旧名 `im_send_image(uid, image_data)` |
+| `events()` | `Iterator[IMEvent]` | 普通方法，逐条产出推送/状态/错误事件；设置 `on_event` 时调用立即抛 `ValueError`；正常关闭/终态正常结束；不可恢复错误先产出 `error`/`status` 事件再抛对应 WS 异常 |
+| `ready` / `sessions` / `status` / `connected` | property | 首次会话列表是否到达 / 最近会话列表 / 当前状态 / 注册状态 |
+| `start(timeout=None)` / `close()` | `AcIM` / `None` | 启动并等待注册 / 关闭并释放连接 |
+
+`IMEvent`：`command`、`seq_id`、`payload`、`raw_data`、`received_at`。`payload` 中的 `text`/`image` 为按 contentType 解码的结果；无法解码时保留 `content_raw`（base64）。
+
+### 底层与异常
+
+`AcWebSocket(acer, ws_links=None, origin=None, role='live', **kwargs)` 保留 `run()`（阻塞）、`close()`、`restart()`、`task()`、`ans_task()`、`reader()` 兼容入口。`run()` 运行期间周期发送 `Basic.KeepAlive` 保活；`reader` 收到旧版业务 dict/list（`Basic.Register`、`LiveCmd.*`、`LivePush.*` 等），`tasks`/`commands` 保留旧结构，`protos.client_config` 可用。`AcWebSocket`/`AcIM` 的兼容回调在独立线程执行。
+
+`ProtosMaker` 保留全部旧 Request 方法（`BasicRegister_Request`、`KeepAlive_Request`、`ZtLiveCsEnterRoom_Request`、`MessagePullOld_Request` 等），并提供 `PushAck_Request(header_seq_id)`；兼容旧构造 `ProtosMaker(acer, task_callback)` 与旧调用方式：`MessagePullOld_Request(..., minSeq=, maxSeq=)`、无参 `ZtLiveCsHeartbeat_Request()`、两参 `ZtLiveInteractive_CsCmd(cmd, payload)`、`MessageImage_Request(uid, image_data)`（需设置 `image_uploader` 或走新三参）、`ZtLiveCsEnterRoom_Request(room)`（默认取 `room.tickets[0]`）。`decode()` 修复 `CsCmdAck.errorCode` 与 gzip 完整性检查；gzip 解压严格校验流完整性（截断/缺 CRC/尾随垃圾/多成员按规范处理），仍保留 8 MiB 上限。
+
+`AcSource.websocket_links` 现为 3 个 `kuaishouzt` 地址（`ws1`/`ws2`/`ws3`，均带尾斜杠）；原 `kwaizt` 地址移入 `AcSource.websocket_fallback_links` 并作为默认回退。`AcSource.websocket_origin` / `AcSource.websocket_user_agent` 常量实际生效，并可被 `AcLiveUp.watch()`、`AcLiveRoom`、`AcIM`、`AcWebSocket` 的 `origin` / `user_agent` 参数覆盖。
+
+WS 异常沿用现有异常语义：`WSConnectionError`/`WSClosed`/`WSTimeoutError` 继承 `AcExploded`；`WSProtocolError`/`WSRemoteError` 继承 `WabbyWabbo`。`WSRemoteError` 额外带 `code`、`command`、`seq_id`。
+
+---
+
 ## acfunsdk.exceptions — 异常
 
-`acfunsdk/exceptions.py` 的 `__all__`：`need_login`、`not_404`、`AcExploded`、`NotInCar`、`ShuiNi`、`NiShuiA`、`LuanJiangHua`、`TingBuDong`。
+`acfunsdk/exceptions.py` 的 `__all__`：`need_login`、`not_404`、`AcExploded`、`NotInCar`、`ShuiNi`、`NiShuiA`、`LuanJiangHua`、`WabbyWabbo`。
 
 | 异常 | 基类 | 构造签名 | 属性 | 说明 |
 | --- | --- | --- | --- | --- |
@@ -1171,7 +1243,7 @@ BananaMall(acer)
 | `ShuiNi` | `FileNotFoundError` | `ShuiNi(message: str = '水逆 (你想要的并不存在)', resource_id: str = None)` | `resource_id` | 水逆：内容不存在（404），`@not_404` 装饰的方法抛出 |
 | `NiShuiA` | `PermissionError` | 继承基类构造 | — | 你谁啊：非本人无权操作；当前 SDK 代码中已定义但未直接抛出 |
 | `LuanJiangHua` | `ConnectionRefusedError` | 继承基类构造 | — | 乱讲话：401 被服务器拒绝；当前 SDK 代码中已定义但未直接抛出 |
-| `TingBuDong` | `ValueError` | 继承基类构造 | — | 听不懂：数据格式已变更、页面/接口解析失败、接口 `result` 非预期、`tokens` 缺少字段、Cookie 格式错误等 |
+| `WabbyWabbo` | `ValueError` | 继承基类构造 | — | 歪比巴卜：数据格式已变更、页面/接口解析失败、接口 `result` 非预期、`tokens` 缺少字段、Cookie 格式错误等 |
 
 **装饰器**：
 
@@ -1182,7 +1254,7 @@ BananaMall(acer)
 
 ```python
 from acfunsdk.exceptions import (
-    AcExploded, NotInCar, ShuiNi, NiShuiA, LuanJiangHua, TingBuDong,
+    AcExploded, NotInCar, ShuiNi, NiShuiA, LuanJiangHua, WabbyWabbo,
 )
 
 try:
@@ -1193,6 +1265,6 @@ except NotInCar as e:
     print('需要登录:', e)
 except ShuiNi as e:
     print('内容不存在:', e, e.resource_id)
-except TingBuDong as e:
+except WabbyWabbo as e:
     print('解析失败:', e)
 ```

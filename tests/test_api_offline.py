@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from acfunsdk.exceptions import TingBuDong
+from acfunsdk.exceptions import WabbyWabbo
 from acfunsdk.source import AcSource
 from acfunsdk.page.acer import (
     BananaMall, MyAlbum, MyContribute, MyDanmaku, MyFansClub, MyFavourite, MyFollow,
@@ -27,6 +27,7 @@ class _FakeAcer:
     def __init__(self, data=None):
         self.data = data if data is not None else {}
         self.calls = []
+        self.requests = []
         self.is_logined = True
         self.uid = 1
         self.did = 'did'
@@ -36,6 +37,7 @@ class _FakeAcer:
 
     def _request(self, method, url, **kwargs):
         self.calls.append((method, url))
+        self.requests.append((method, url, kwargs))
         return _Resp(self.data)
 
     def update_token(self, data):
@@ -58,7 +60,7 @@ def test_my_fansclub_methods():
     assert fc.medal_wear(1, True)['result'] == 0
     assert fc.medal_wear(1, False)['result'] == 0
     bad = _FakeAcer({'result': 1})
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         MyFansClub(bad).medal_list()
 
 
@@ -121,11 +123,11 @@ def test_myalbum_methods():
     assert album.contents_del(9, '1,2') is True
     assert album.contents_del(9, ['1', '2']) is True
     bad = _FakeAcer({'result': 1})
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         MyAlbum(bad).list()
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         MyAlbum(bad).add('t', 2, 'c', 'i', 1)
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         MyAlbum(bad).get_contents(1)
 
 
@@ -165,17 +167,17 @@ def test_mydanmaku_methods():
     assert d.danmaku_protect(1, 2, False)['result'] == 0
     assert d.danmaku_del(1)['result'] == 0
     bad = _FakeAcer({'result': 1})
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         MyDanmaku(bad).advance_config()
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         MyDanmaku(bad).forbidden_words()
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         MyDanmaku(bad).advance_list()
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         MyDanmaku(bad).danmaku_list()
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         MyDanmaku(bad).danmaku_protect(1, 2)
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         MyDanmaku(bad).danmaku_del(1)
 
 
@@ -190,7 +192,58 @@ def test_bananamall_methods():
     with pytest.raises(PermissionError):
         b.my_orders()
     bad = _FakeAcer({'result': 1})
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         BananaMall(bad).shop_list()
-    with pytest.raises(TingBuDong):
+    with pytest.raises(WabbyWabbo):
         BananaMall(bad).my_items()
+
+
+def test_favorite_list_endpoints():
+    acer = _ok(dataList=[{'folderId': 7}], favoriteList=[])
+    fav = MyFavourite(acer)
+    assert fav.article_list() == []
+    assert fav.bangumi_list() == []
+    assert fav.album_list() == []
+    urls = [url for _, url in acer.calls]
+    assert any(u.endswith('/rest/pc-direct/favorite/articleList') for u in urls)
+    assert any(u.endswith('/rest/pc-direct/favorite/bangumiList') for u in urls)
+    assert any(u.endswith('/rest/pc-direct/favorite/albumList') for u in urls)
+    assert not any('/favorite/resource/' in u for u in urls)
+
+
+def test_favourite_cancel_endpoints():
+    acer = _ok(dataList=[{'folderId': 7}], favoriteList=[])
+    fav = MyFavourite(acer)
+    assert fav.cancel(2, 123, '9') is True
+    assert fav.cancel(3, 'abc') is True
+    assert fav.cancel(1, '6147910') is True
+    assert fav.cancel(4, '6001205') is True
+    reqs = acer.requests[-4:]
+    _, url, kw = reqs[0]
+    assert url.endswith('/rest/pc-direct/favorite/resource/remove')
+    assert kw['data'] == {'resourceId': 123, 'resourceType': 9, 'delFolderIds': '9'}
+    for (_, url, kw), rtype, rid in zip(reqs[1:], [3, 1, 4], ['abc', '6147910', '6001205'], strict=True):
+        assert url.endswith('/rest/pc-direct/unFavorite')
+        assert kw['data'] == {'resourceIds': rid, 'resourceType': rtype}
+
+
+def test_mydanmaku_manage_headers_and_errmsg():
+    acer = _ok(data=[])
+    d = MyDanmaku(acer)
+    assert d.advance_setup(1) is True
+    assert d.forbidden_add('w') is True
+    assert d.forbidden_del('w') is True
+    assert d.danmaku_protect(1, 2, True)['result'] == 0
+    assert d.danmaku_del(2)['result'] == 0
+    manage = [(u, kw) for _, u, kw in acer.requests if 'member.acfun.cn' in u]
+    assert len(manage) == 5
+    for _url, kw in manage:
+        assert kw['headers']['referer'] == 'https://member.acfun.cn/inter-active/danmaku-setting'
+        assert kw['headers']['origin'] == 'https://member.acfun.cn'
+    err_acer = _FakeAcer({'errMsg': {'result': 128014, 'error_msg': '无权限调整弹幕级别'}, 'isError': True})
+    with pytest.raises(WabbyWabbo) as ei:
+        MyDanmaku(err_acer).danmaku_protect(1, 2, True)
+    assert '128014' in str(ei.value)
+    with pytest.raises(WabbyWabbo) as ei2:
+        MyDanmaku(err_acer).danmaku_del(2)
+    assert '128014' in str(ei2.value)

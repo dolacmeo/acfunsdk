@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from .utils import os, json, time, subprocess, parse
-from .utils import AcSource, need_login, emoji_cleanup, rate_sleep
-from ..exceptions import AcExploded, TingBuDong
+from .utils import AcSource, need_login, emoji_cleanup, rate_sleep, open_with_default_player
+from ..exceptions import AcExploded, WabbyWabbo
 
 __author__ = 'dolacmeo'
 
@@ -115,15 +115,27 @@ class LiveItem:
                 return self.representation[quality]['url']
             return self.representation[quality]
 
-    def play(self, potplayer_path: os.PathLike | str, quality: int | str = -1):
-        """调用外部 PotPlayer 播放直播，返回 subprocess.Popen 进程。"""
+    def play(self, player_path: os.PathLike | str | None = None, quality: int | str = -1):
+        """播放直播。
+
+        player_path 为 None 时使用系统默认播放器（Windows 读取 .m3u/.m3u8/.mp4 默认关联命令，
+        读不到时用 os.startfile；其他系统用 open/xdg-open）。传入播放器路径时调用该播放器，
+        仅当文件名含 potplayer 时附带 /title 标题参数。
+        返回 subprocess.Popen；使用系统默认处理器且无进程句柄时返回 None。
+        """
         if self.is_open is not True:
             raise RuntimeError("直播未开启或当前不可播放")
-        if not os.path.exists(potplayer_path):
-            raise FileNotFoundError(str(potplayer_path))
+        if player_path is not None and not os.path.exists(player_path):
+            raise FileNotFoundError(str(player_path))
         adapt = self.m3u8_url(quality, False)
-        player_title = f'"{self.start_time}|{self.parent}{self.title}-{adapt["name"]}"'.replace(" ", '')
-        cmds = [potplayer_path, adapt['url'], "/title", emoji_cleanup(player_title)]
+        if adapt is None:
+            raise ValueError(f"无效清晰度: {quality!r}")
+        if player_path is None:
+            return open_with_default_player(adapt['url'])
+        cmds = [str(player_path), adapt['url']]
+        if "potplayer" in os.path.basename(str(player_path)).lower():
+            player_title = f'"{self.start_time}|{self.parent}{self.title}-{adapt["name"]}"'.replace(" ", '')
+            cmds += ["/title", emoji_cleanup(player_title)]
         return subprocess.Popen(cmds, stdout=subprocess.PIPE)
 
 
@@ -287,7 +299,7 @@ class AcLiveUp:
         api_req = self.acer._request("POST", AcSource.apis['live_medal'], params={"uperId": self.uid})
         api_data = api_req.json()
         if api_data.get("result") != 0:
-            raise TingBuDong(f"live_medal result={api_data.get('result')!r}")
+            raise WabbyWabbo(f"live_medal result={api_data.get('result')!r}")
         return api_data
 
     def push_danmaku(self, content: str):
@@ -321,6 +333,32 @@ class AcLiveUp:
                 retry += 1
             rate_sleep(self.acer, 1)
         return times <= 0
+
+    def watch(self, *, on_event=None, filters=None, auto_reconnect: bool = True, log_path=None,
+              gift_provider=None, request_timeout: float = 10.0, max_queue_size: int = 0,
+              origin: str | None = None, ws_links: list[str] | None = None,
+              user_agent: str | None = None, cookie: str | None = None):
+        """观看直播：创建 AcLiveRoom 会话，供 with/start 进入直播间接收实时事件。"""
+        from ..ws._adapters import AcerCredentialAdapter, LiveRoomAdapter
+        from ..ws.live import AcLiveRoom
+        if self.live is None and getattr(self, '_prefilled', False):
+            self.loading()
+        if self.live is None or not self.live.is_open:
+            raise RuntimeError("直播未开启")
+        adapter = LiveRoomAdapter(self)
+        room = AcLiveRoom(
+            self.acer, ws_links=ws_links,
+            auth_provider=AcerCredentialAdapter(self.acer),
+            room_provider=adapter,
+            gift_provider=gift_provider or adapter,
+            on_event=on_event, filters=filters, auto_reconnect=auto_reconnect,
+            log_path=log_path, request_timeout=request_timeout, max_queue_size=max_queue_size,
+            origin=origin, user_agent=user_agent, cookie=cookie,
+        )
+        register = getattr(self.acer, '_register_ws_session', None)
+        if callable(register):
+            register(room)
+        return room
 
     def gift_list(self):
         """获取直播间可送礼物字典（键为礼物 ID）。"""
@@ -402,7 +440,7 @@ class AcLiveUp:
         api_req = self.acer._request("POST", AcSource.apis[api_name[sub_biz]], params=data, json=data)
         api_data = api_req.json()
         if api_data.get("result") != 1:
-            raise TingBuDong(f"live_report config result={api_data.get('result')!r}")
+            raise WabbyWabbo(f"live_report config result={api_data.get('result')!r}")
         config = json.loads(api_data.get('json'))
         options = list()
         for x in config['config']['props']['children']:

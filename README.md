@@ -49,6 +49,7 @@ acfunsdk 是 **非官方的 [AcFun弹幕视频网][acfun.cn]** Python 库，用�
   - [评论](#评论)
   - [弹幕](#弹幕)
   - [搜索、排行、频道与首页](#搜索排行频道与首页)
+  - [App 接口（`acer.app`）](#app-接口acerapp)
   - [消息](#消息)
   - [账号中心](#账号中心)
 - [登录与 Cookie](#登录与-cookie)
@@ -350,6 +351,22 @@ index = acer.acfun.AcIndex()
 douga = index.get("douga")
 ```
 
+### App 接口（`acer.app`）
+
+```python
+# 匿名只读 P0/P1 + 登录态只读查询（P2）；方法返回 App 接口原始 JSON
+print(acer.app.nav_bar())
+print(acer.app.selection_feed(count=10))
+video = acer.app.video(4741185)   # 复用现有 AcVideo
+print(video.title, video.video_list)
+print(acer.app.new_danmaku_list(6430725))  # videoId, resourceType=9
+danmaku = acer.app.danmaku(6430725)       # 复用现有 AcDanmaku
+print(len(danmaku.list()))
+print(acer.app.search_video('猫'))
+```
+
+`acer.app` 自动附带 `api-new.app.acfun.cn` 的公共 query/headers；完整方法见 [docs/api.md](docs/api.md#app-接口acappacerapp)。登录态只读查询（含钱包查询）已包含；写操作、系统推送、充值/支付等边界见 `docs/plans/20261230-app-feature-catalog.md`。
+
 ### 消息
 
 ```python
@@ -401,6 +418,7 @@ acer.album.list(page=1)
 from acfunsdk import Acer
 
 # 1) 账号密码登录：成功后自动保存 '<username>.cookies'
+#    默认 mode='web'；传 mode='app' 可改用 App 登录接口（共享 acer.app 会话）
 #    注意：Cookie 仅做简单编码，并非加密，请妥善保管
 acer = Acer()
 acer.login(username='you@email.com', password='balalabalala')
@@ -422,7 +440,9 @@ acer = Acer(loading='13800138000', auto_signin=True)
 acer.logout()
 ```
 
-- `login(username, password, key=None, captcha=None) -> bool`：登录成功返回 `True`，并把 Cookie 保存到 `cookie_dir`（默认当前工作目录，目录不存在会自动创建）；`key` / `captcha` 用于可选验证码流程。
+- `login(username, password, key=None, captcha=None, *, mode='web') -> bool`：统一登录入口；`mode='web'` 走 Web 登录，`mode='app'` 走 App 登录，两者共享同一个 `Acer` 会话与 `acer.app`；登录成功返回 `True`，并保存到 `cookie_dir`（默认当前工作目录，目录不存在会自动创建）；`key` / `captcha` 用于可选验证码流程。
+- `login_mode`：当前会话模式（`web` / `app` / `visitor`）；App 登录使用 v2 Cookie 文件结构（含 `mode`/`did`/`cookies`/`tokens`/`data`），`loading()` 兼容旧版平铺 Cookie 与 v2 结构。
+- 登录健壮性：App 登录/令牌/退出请求自动携带 App 公共 query/headers；登录或 `loading()` 中途失败会回滚 `is_logined`/`login_mode`/`did`/`tokens`/`data`/cookies/账号模块，已登录会话重新登录失败时保留原会话；Web 的 `app` 页或 `personalInfo` 返回 403 时回退到 App 个人资料；单个账号模块初始化失败不阻断登录。
 - `loading(username)`：从 `<cookie_dir>/<username>.cookies` 读取 Cookie 并恢复登录态；文件不存在抛 `FileNotFoundError`，格式错误抛 `WabbyWabbo`。
 - 实例化时若同时提供 `loading` 与 `username`/`password`，优先使用 `loading`。
 - 其他账号接口：`signin()`、`acoin()`、`setup_signature(text)`、`throw_banana(rtype, rid, count)`、`like_add(otype, oid)`、`like_delete(otype, oid)`、`history(page=1, limit=10, obj=False)`、`history_del_all(rtype="")`。
@@ -657,7 +677,7 @@ acfunsdk/
 │   ├── doodle.py      # 涂鸦单页 AcDoodle
 │   ├── extra.py       # AcLink / AcImage / AcHelp / AcReport 等辅助
 │   └── utils.py       # 页面解析、B64s、工具函数
-├── app/               # 移动端 App 相关接口（不打包进 wheel）
+├── app/               # AcFun App 接口（client.py：匿名只读 P0/P1 + 登录态只读查询，随 wheel 发布）
 tests/                 # 离线 / 访客 / 登录 / 异步 / 地址探测测试
 examples/              # 示例脚本
 docs/                  # 使用、API 与开发文档
@@ -667,6 +687,7 @@ docs/                  # 使用、API 与开发文档
 
 - **同步实现**：`Acer` 及页面对象本身是同步对象（构造与方法调用会同步发起 HTTP 请求）；`get_async()` 通过 `asyncio.to_thread()` 执行同步 `get()`，不阻塞事件循环。需要真异步 HTTP 时使用 `AsyncAcer`（`httpx.AsyncClient`，内容页真异步，其余回退线程池；目前仅支持访客初始化，不支持登录/Cookie）。
 - **不支持上传/发帖/发视频**：未提供上传视频、投稿、发文章/动态等创作类写操作（`post_article()` / `post_video()` 仅为占位）；仅包含部分账号交互接口（如签到、点赞、投蕉、收藏、关注、评论、弹幕等），请谨慎使用并遵守 AcFun 用户协议。
+- **App 接口范围**：`acer.app` 覆盖匿名只读 P0/P1（导航、精选/发现、视频详情、弹幕列表、搜索、排行、番剧/文章信息等）及登录态只读查询（个人资料、消息中心、历史、稍后再看、任务、标签、钱包查询、关注/追番 feed 等）；统一登录支持 `Acer.login(..., mode='app'|'web')`。写操作、系统推送、充值/支付、`comment/list` 等尚未实现；钱包查询与 `comment/list` 当前可能需要 App `sign`（返回 `105001`），规划与凭证分析见 `docs/plans/20261230-app-feature-catalog.md`。
 - **依赖页面内嵌 JSON**：内容解析依赖页面内嵌的 JSON（如 `__INITIAL_STATE__`、`__schema__` 等）及接口返回结构，站点改版或接口调整可能导致解析失败（通常抛出 `WabbyWabbo` 或返回 `None`）。
 - **登录态测试需要 Cookie**：涉及登录态的测试需设置 `ACFUNSDK_TEST_LOADING` 并提供对应的 `<用户名>.cookies` 文件（可用 `ACFUNSDK_TEST_COOKIE_DIR` 指定目录）；未配置或 Cookie 过期时相关用例会被跳过。
 - **账号模块需登录**：`acer.message`、`acer.fansclub`、`acer.moment`、`acer.follow`、`acer.favourite`、`acer.album`、`acer.contribute`、`acer.danmaku`、`acer.bananamall` 仅在登录后初始化，访客状态下为 `None`；`BananaMall.my_orders()` 当前会抛出 `PermissionError`（接口未知）。

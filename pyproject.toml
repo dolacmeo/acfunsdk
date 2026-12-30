@@ -67,6 +67,8 @@ ignore_missing_imports = true
 follow_imports = "silent"
 files = [
     "acfunsdk/__init__.py",
+    "acfunsdk/app/__init__.py",
+    "acfunsdk/app/client.py",
     "acfunsdk/async_api.py",
     "acfunsdk/constants.py",
     "acfunsdk/exceptions.py",
@@ -97,7 +99,6 @@ ignore = ["E501"]
 
 [tool.hatch.build]
 exclude = [
-    "acfunsdk/app",
     "acfunsdk/src",
 ]
 

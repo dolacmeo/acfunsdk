@@ -1,0 +1,442 @@
+﻿service,verb,path,path_query,params,flags,source_class
+AcFunApiService,POST,/rest/app/new-danmaku/poll,,Field:videoId:String; Field:lastFetchTime:long; Field:resourceTypeId:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/feedback/negative,,Field:resourceId:String; Field:resourceType:int; Field:reasons:List<Integer>; Field:action:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/rank/condition,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/search/article,,Query:keyword:String; Query:requestId:String; Query:sortType:int; Query:pCursor:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/pay/deposit/prepay,,Field:productId:String; Field:depositAmount:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/feed/reactionAdd,,Field:momentId:long; Field:emojiId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/rank/youngStar,,Field:rankPeriod:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/comment/delete,,Field:sourceId:String; Field:sourceType:int; Field:commentId:String; Field:access_token:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/task/receiveNewbieTaskAward,,Query:taskType:int; Query:isTemporary:boolean,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/search/user,,Query:keyword:String; Query:requestId:String; Query:sortType:int; Query:pCursor:String; Query:mkey:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/search/bgm,,Query:keyword:String; Query:requestId:String; Query:sortType:int; Query:pCursor:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/pay/deposit/giftsShow,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/search/suggest,,Query:keyword:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/vote/vote,,Field:voteId:long; Field:optionId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/fansClub/fans/medal/cancelWear,,Field:uperId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/deleteDanmaku,,Field:resourceId:long; Field:danmakuId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/comment/listByFloor,,Query:sourceId:String; Query:sourceType:int; Query:pcursor:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/getUserCardList,,Field:ids:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/folder/update,,Field:folderId:String; Field:name:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/arubamu/content/sort,,Field:arubamuId:String; Field:arubamuContentId:String; Field:newSort:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/relation/getSpecifyUserGroupId,,Query:toUserId:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/recommend/follow/close,,Field:targetUserId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/unStowTag,,Field:tagId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/upload/ali/refreshToken,,Field:videoId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/channel/resource/query/match,,Field:channelId:String; Field:sortField:String; Field:pcursor:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/selection/feed/singleColumn,,Field:mkey:String; Field:pcursor:String; Field:count:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/notify/getFollowedReplyPrivateMessageConfig,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-bangumi/schedule,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/resource/remove,,Field:delFolderIds:String; Field:resourceId:String; Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/resource/getTagList,,Query:resourceId:long; Query:tagResourceType:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/styleDanmaku/list,,Field:resourceId:long; Field:sortType:int; Field:asc:boolean,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/contribute/getCoverEditMaterial,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/setAdvancedAvailable,,Field:availableType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/feedback/getCoverQuestionnaire,,Field:resourceId:String; Field:resourceType:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/feed/hot/bangumi,,Query:count:int; Query:pcursor:String; Query:access_token:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/tag/feed,,Query:categoryId:long; Query:count:int; Query:pcursor:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/stowTag,,Field:tagId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/notify/updateMessageDisplayConfig,,Field:privateMessageFoldingSwitch:boolean,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/channel/secondLevel/pageModules,,Field:channelId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/teenage/mode/open,,Field:password:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/notify/clear,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/feed/profile,,Query:pcursor:String; Query:userId:long; Query:count:int; Query:mkey:String; Query:type:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/live/type/list,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-bangumi/pay/video,,Field:bangumiId:int; Field:videoId:int; Field:payType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/user/block/isBlock,,Query:blockType:int; Query:targetUserId:long,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/live/liveTabList,,Field:count:int; Field:pcursor:String; Field:filters:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/selection,,Query:mkey:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/fansClub/friendshipDegreeRankInfo,,Field:uperId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/question/list,,Query:name:String; Query:access_token:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/upload/ali/getToken,,Field:name:String; Field:size:long; Field:template:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/cancelWaiting,,Field:resourceIds:String; Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/manage/getVideoList,,Field:dougaId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/resource/type,,Query:resourceCode:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/topResource,,Field:resourceId:String; Field:resourceType:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/multiInteractionToBangumi,,Field:bangumiId:String; Field:bangumiItemId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/alterProfile,,Field:profile:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/arubamu/getById,,Query:arubamuId:long,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/comment/list,,Query:sourceId:String; Query:sourceType:int; Query:pcursor:String; Query:count:int; Query:showHotComments:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/pollByPosition,,Field:resourceId:long; Field:resourceType:int; Field:lastFetchTime:long; Field:positionFromInclude:int; Field:positionToExclude:int; Field:enableAdvanced:boolean,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/fansClub/fans/medal/extraInfo,,Field:uperId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/agreement/get,,Field:type:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/multiInteraction,,Field:resourceId:long; Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/user/block/blockList,,Query:blockType:int; Query:pcursor:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/comment/list,,Query:sourceId:String; Query:sourceType:int; Query:pcursor:String; Query:count:int; Query:showHotComments:int; Query:access_token:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/rank/getChannelList,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/resource/move,,Field:srcFolderId:String; Field:tarFolderId:String; Field:resourceIds:String; Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/waitingList,,Query:pcursor:String; Query:count:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/fansClub/fans/medal/wear,,Field:uperId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/shareGuide/getShareGuideInfo,,Field:resourceId:String; Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/pay/coupon/payRecords,,Query:type:int; Query:pcursor:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/updateAlmanacFortune,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/bangumiList,,Field:cursor:String; Field:count:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/meow/slideList,,Field:count:int; Field:firstPage:boolean; Field:pushMid:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/arubamu/my/list,,Query:page:int; Query:size:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/comment/sublist,,Query:sourceId:String; Query:sourceType:int; Query:pcursor:String; Query:count:int; Query:rootCommentId:String; Query:access_token:String; Query:isIssueTimeUbb:boolean,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/articleChannel/search,,Query:channelId:int; Query:day:int; Query:sort:int; Query:realm:String; Query:page:int; Query:pageSize:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/tag/getResourceFeed,,Query:pcursor:String; Query:sort:String; Query:tagId:long; Query:mkey:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/fansClub/user/info,,Field:userId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/forbiddenWords/add,,Field:forbiddenWords:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/resource/add,,Field:addFolderIds:String; Field:resourceId:String; Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/pay/deposit/products,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/batchReport,,Field:danmakuIds:List<Long>; Field:videoResourceType:String; Field:videoResourceId:long; Field:subChannelId:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/upload/ali/uploadFinish,,Field:uploadInfo:String; Field:errorCode:String; Field:errorMsg:String; Field:requestId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/resource/queryMatch,,Field:userId:String; Field:keyword:String; Field:resourceType:int; Field:pcursor:String; Field:arubamuId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/resource/copy,,Field:srcFolderId:String; Field:tarFolderIds:String; Field:resourceIds:String; Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/related/category/uperFeed,,Query:portal:int; Query:categoryId:int; Query:pcursor:String; Query:count:int; Query:toUserId:String; Query:toDougaId:String; Query:currentRecoUsers:String; Query:displayDouga:boolean,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/log/common/collect,,Body:bArr:byte[],,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/comment/sublist,,Query:sourceId:String; Query:sourceType:int; Query:pcursor:String; Query:count:int; Query:rootCommentId:String; Query:isIssueTimeUbb:boolean,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/activity/invitation/inviter/info,,Query:invitationToken:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/addWaiting,,Field:resourceId:String; Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/manage/searchDanmaku,,Field:dougaId:String; Field:videoId:String; Field:danmakuText:String; Field:sortType:int; Field:cursor:String; Field:count:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/pay/coupon/userCouponRecords,,Query:status:int; Query:pcursor:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-bangumi/pay/videoList,,Field:bangumiId:String; Field:videoIdList:List<String>; Field:payType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite,,Field:resourceId:String; Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/arubamu/getMyArubamuById,,Query:arubamuId:long,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/relation/follow,,Field:action:int; Field:groupId:String; Field:scenario:int; Field:toUserId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/articleChannel/home,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/task/taskCompletionStatus,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/play/playInfo/spriteVtt,,Field:videoId:long; Field:resourceId:long; Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/user/getSignInInfos,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/resource/dougaList,,Field:folderId:String; Field:cursor:String; Field:count:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/batchStowTag,,Field:tagIds:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/search/complex,,Query:keyword:String; Query:requestId:String; Query:pCursor:String; Query:mkey:String; Query:sortType:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/search/recommend/resource,,Query:tagCount:int; Query:count:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/folder/delete,,Field:folderId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/activity/invitation/relation,,Field:inviterId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/dougaList,,Field:cursor:String; Field:count:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/acDailyMagazine,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/live/schedule/info,,Field:activityId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/relation/getAllFollowingsWithGroupsInfo,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/feed/favorite/bangumi,,Query:count:int; Query:pcursor:String; Query:access_token:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/browse/history/list,,Field:pcursor:String; Field:resourceTypes:List<Integer>,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/blockWords/delete,,Field:blockWordsType:int; Field:blockWordsList:String[],FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/user/searchInFollow,,Query:namePrefix:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/rank/channel,,Query:rankPeriod:String; Query:channelId:int; Query:mkey:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/feedback/reportPlayProblems,,"FieldMap:map:Map<String, Object>",FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/folder/add,,Field:name:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/qr/cancel,,Query:qrLoginToken:String; Query:access_token:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/folder/list,,Field:resourceId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/notify/load,,Query:type:int; Query:pCursor:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/image/upload/getUrlAfterUpload,,Field:token:String; Field:bizFlag:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/browse/history/deleteAll,,Field:resourceTypes:List<Integer>,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/image/upload/getToken,,Field:mKey:String; Field:fileExtension:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/arubamu/content/delete,,Field:arubamuContentIdList:String; Field:arubamuId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/relation/group,,Field:groupId:String; Field:action:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/flash/screen/list,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/boutiqueChannel/feed,,Field:mkey:String; Field:pcursor:String; Field:count:int; Field:label:String; Field:columnType:@ShowType int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/batchUpdateRank,,Field:danmakuIds:List<Integer>; Field:rank:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/configuration/navigationBar,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/play/playInfo/cast,,Query:videoId:int; Query:resourceId:int; Query:resourceType:int; Query:mkey:String; Query:expiredSeconds:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/albumList,,Field:cursor:String; Field:count:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/feed/related/general,,Query:resourceId:String; Query:resourceType:int; Query:count:int; Query:mkey:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/user/personalInfo,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/shareGuide/shareCallback,,Field:resourceId:String; Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-bangumi/detail,,Field:bangumiId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/selection/feed,,Field:mkey:String; Field:pcursor:String; Field:count:int; Field:extParams:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/search/video,,Query:keyword:String; Query:requestId:String; Query:sortType:int; Query:channelId:Integer; Query:pCursor:String; Query:mkey:String; Query:arubamuId:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/rank/banana,,Query:rankPeriod:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/folder/list,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/relation/group,,Field:groupName:String; Field:action:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/feed/reactionCancel,,Field:momentId:long; Field:emojiId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/task/reportTaskAction,,Query:taskType:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/blockWords/load,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/qr/accept,,Query:qrLoginToken:String; Query:access_token:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/relation/getGroups,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/search/album,,Query:keyword:String; Query:requestId:String; Query:sortType:int; Query:pCursor:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/discovery/feed/resources,,Field:pcursor:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/task/taskPanel,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/showLikeList,,Field:action:boolean,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/notify/updateMessageNotifyConfig,,Field:messageType:int; Field:settingType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/discovery/feed/tags,,Field:pcursor:String; Field:resourceCountPerTag:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/comment/add,,Field:sourceId:String; Field:sourceType:int; Field:content:String; Field:syncToMoment:int; Field:videoId:String; Field:itemId:String; Field:sideLightAcId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/play/playInfo/videoDownloadInfos,,Field:resourceId:String; Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/relation/group,,Field:groupId:String; Field:groupName:String; Field:action:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/log/action,,Body:bArr:byte[],,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/relation/getFollows,,Query:toUserId:String; Query:pcursor:String; Query:count:int; Query:page:int; Query:groupId:String; Query:action:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/official/followFeed,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/report/relatedShow,,Body:bArr:byte[]; Query:resourceId:String; Query:resourceType:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/folder/info,,Field:folderId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/speedTheater,,Field:mkey:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/live/schedule/list,,Field:time:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/pay/wallet/balance,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/updateSpaceImageUrl,,Field:uploadType:int; Field:spaceImage:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/like/infos,,Query:resourceIds:String[]; Query:resourceType:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/forbiddenWords/delete,,Field:forbiddenWords:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/user/searchInFollow,,Query:namePrefix:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/arubamu/content/list,,Query:page:int; Query:size:int; Query:arubamuId:long,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/user/getStowTagList,,Query:pcursor:String; Query:count:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/comment/listPivot,,Query:sourceId:String; Query:resourceType:int; Query:newCommentId:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/arubamu/content/add,,Field:arubamuId:String; Field:resourceListStr:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/discovery/feed/tag/category/resources,,Field:tagCategoryId:Long; Field:pcursor:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/relation/follow,,Field:action:int; Field:groupId:String; Field:toUserId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/douga/baseInfos,,Query:dougaIds:String; Query:mkey:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/comment/add,,Field:sourceId:String; Field:sourceType:int; Field:content:String; Field:replyToCommentId:String; Field:syncToMoment:int; Field:videoId:String; Field:itemId:String; Field:sideLightAcId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-bangumi/list,,Field:pageNo:int; Field:pageSize:int; Field:sortType:int; Field:asc:boolean; Field:isNew:boolean; Field:weekDay:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/vote/addCommonVote,,Field:title:String; Field:voteAddBizName:int; Field:duration:long; Field:voteOptions:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/article/info,,Query:articleId:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/updateRank,,Field:danmakuId:long; Field:rank:int; Field:videoResourceType:String; Field:videoResourceId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/vote/getVoteInfo,,Field:voteId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/browse/history/delete,,Field:comboIds:List<Long>,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/block/add,,Field:blockType:int; Field:blockedUserId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/rename,,Field:name:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/signIn,,Field:access_token:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/pay/deposit/receiveGift,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/albumList,,Field:cursor:String; Field:count:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/sameCityConfig,,Field:showSameCityTag:boolean,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/like/cancel,,Field:danmakuId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/meow/momentList,,Field:count:int; Field:pcursor:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/live/schedule/reserve,,Field:activityId:long; Field:opType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/tag/feed,,Query:categoryId:long; Query:count:long; Query:pcursor:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/manage/getDougaList,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/moment/delete,,Field:momentId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/exposures/spam,,Field:resourceId:long; Field:resourceType:int; Field:proof:String; Field:crime:int; Field:description:String; Field:url:String; Field:defendantUserId:Long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/drama/meowList,,Field:dramaId:String; Field:startEpisode:String; Field:endEpisode:String; Field:first:boolean,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/new-bangumi/index,,Query:entries:int[]; Query:pageSize:int; Query:pageNo:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/play/playInfo/mp4,,Query:videoId:int; Query:resourceId:String; Query:resourceType:int; Query:mkey:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/dougaList,,Field:cursor:String; Field:count:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/cancelTopResource,,Field:resourceId:String; Field:resourceType:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/activity/invitation/activityInfo,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/tag/getCategoryList,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/douga/info,,Query:dougaId:String; Query:mkey:String; Query:videoId:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/rank/hot,,Query:count:int; Query:pcursor:String; Query:mkey:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/articleList,,Field:cursor:String; Field:count:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/block/delete,,Field:blockType:int; Field:blockedUserId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/relation/getFollows,,Query:toUserId:String; Query:pcursor:String; Query:count:int; Query:action:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/channel/allChannels,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/notify/getMessageConfig,,Query:mkey:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/comment/cancelStickyComment,,Field:sourceId:String; Field:sourceType:int; Field:commentId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/updateSignature,,Field:signature:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/staff/getStaff,,Field:resourceId:String; Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/live/channelFilters,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/arubamu/getByUid,size=20,Query:uid:int; Query:page:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/resource/queryMatch,,Field:userId:String; Field:keyword:String; Field:resourceType:int; Field:pcursor:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/articleList,,Field:cursor:String; Field:count:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/live/timeBox/list,,Query:userId:long,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/comment/subCommentSession,,Query:sourceId:String; Query:sourceType:int; Query:commentId:String; Query:pcursor:String; Query:isIssueTimeUbb:boolean,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/resourceSlot,,Query:pagePosition:List<Integer>; Query:content:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/operation/getOperations,,Field:pcursor:String; Field:limit:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/task/receiveTaskAward,,Query:taskType:int; Query:isTemporary:boolean,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/channel/secondLevel/resourceList,,Field:channelId:String; Field:sortField:String; Field:pcursor:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/unFavorite,,Field:resourceIds:String; Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/comment/like,,Field:sourceId:String; Field:sourceType:int; Field:commentId:String; Field:access_token:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/user/liveUserInfo,,Query:userId:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/user/userInfo,,Query:userId:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/play/playInfo/maskVtt,,Field:videoId:int; Field:resourceType:int; Field:resourceId:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/feed/followDougaFeed,,Query:pcursor:String; Query:count:int; Query:mkey:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/related/category,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/preload,,Field:videoId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/getAdvancedAvailable,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/selection/interestResource/report,,Field:interestResourceIds:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/play/playInfo/m3u8V2,,Query:videoId:int; Query:resourceId:int; Query:resourceType:int; Query:mkey:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/notify/contentAppeal,,Field:acId:int; Field:appealReason:String; Field:rejectReason:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/resource/delete,,Field:srcFolderId:String; Field:resourceIds:String; Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/danmaku/report,,Field:reportedUserId:long; Field:videoId:int; Field:danmakuId:String; Field:content:String; Field:contentId:String; Field:bangumiId:String; Field:mainChannelId:String; Field:subChannelId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/resource/updateFolder,,Field:addFolderIds:String; Field:delFolderIds:String; Field:resourceId:String; Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/feed/feedSquareV3,,Query:pcursor:String; Query:count:int; Query:mkey:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/fansClub/fans/medal/detail,,Field:uperId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/relation/followBatch,,Field:action:int; Field:toUserIds:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/hasSignedIn,,Field:access_token:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/meowFeed,,Field:count:int; Field:pcursor:String; Field:authorId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/clock/r,,Query:access_token:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/fansClub/live/medalInfo,,Field:uperId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/system/startup,,Field:access_token:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/feedback/reportCoverQuestionnaire,,Field:resourceId:String; Field:resourceType:String; Field:question:String; Field:answer:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/notify/updateFollowedReplyPrivateMessageConfig,,Field:configSwitch:Boolean; Field:messageContent:String; Field:recommendResourceIds:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/search/recommend,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/new-bangumi/detail/center/banner,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/resource/likeList,,Field:pcursor:String; Field:authorId:long; Field:count:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/banana/throwBanana,,Field:resourceId:long; Field:resourceType:int; Field:count:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/pay/reward/resource/cardInfo,,Field:resourceId:String; Field:resourceType:int; Field:position:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/articleChannel/recoNew,,Query:page:int; Query:pageSize:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/teenage/mode/close,,Field:password:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/selection/interestResource/list,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/qr/scan,,Query:qrLoginToken:String; Query:access_token:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/pay/coupon/userCouponRecords,,Query:status:int; Query:pcursor:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/pay/coupon/userCoupons,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/live/channel,,Query:count:int; Query:pcursor:String; Query:filters:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/search/tag,,Query:keyword:String; Query:requestId:String; Query:pCursor:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/delete/byUper,,Field:danmakuIdList:List<Integer>,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/live/info,,Query:authorId:long,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/meow/feedList,,Field:count:int; Field:firstPage:boolean; Field:pushMid:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/like,,Field:danmakuId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-bangumi/pay/afford,,Field:bangumiId:int; Field:videoId:int; Field:payType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/tag/getRecommendList,,Query:recommendType:int; Query:count:Integer,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/question/check,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/emotion/getUserEmotion,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/pop/home,,Body:requestBody:RequestBody,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/list,,Field:resourceId:long; Field:resourceType:int; Field:enableAdvanced:boolean; Field:pcursor:String; Field:count:int; Field:sortType:int; Field:asc:boolean,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/abTest/config,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/pay/reward/resource,,Field:resourceId:String; Field:resourceType:int; Field:cardId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/live/liveSliding,,Query:count:int; Query:authorId:String; Query:pcursor:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/feed/favorite/bangumi,,Query:count:int; Query:pcursor:String; Query:access_token:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/relation/isFollowing,,Query:toUserIds:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/moment/detail,,Query:momentId:String; Query:mkey:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/comment/unlike,,Field:sourceId:String; Field:sourceType:int; Field:commentId:String; Field:access_token:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/fansClub/fans/medal/list,,Field:uperId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/favorite/isFavorite,,Field:resourceIds:String; Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/play/playInfo/anchorPoint,,Field:resourceId:String; Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/feed/followFeedV2,,Query:pcursor:String; Query:count:int; Query:mkey:String; Query:resourceTypes:List<Integer>; Query:followTypes:List<Integer>; Query:repostTypes:List<Integer>,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/blockWords/add,,Field:blockWordsType:int; Field:blockWords:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/feedback/getNegativeReasons,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/live/operationInfo,,Field:authorId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/resource/query/slideList,,Field:resourceType:int; Field:pcursor:String; Field:count:int; Field:desc:boolean; Field:authorId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/live/timeBox/draw,,Query:userId:long; Query:boxId:long,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-bangumi/itemList,,Field:bangumiId:long; Field:pageSize:int; Field:pageNo:int; Field:mkey:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/comment/addStickyComment,,Field:sourceId:String; Field:sourceType:int; Field:commentId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-bangumi/pay/valuation,,Field:bangumiId:String; Field:videoIdList:List<String>,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/user/updateHeadUrl,,Field:headUrl:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/live/throwBanana,,Query:liveId:String; Query:count:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/forbiddenWords/load,,,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/system/applist,,Field:apps:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/new-danmaku/add,,Field:body:String; Field:videoId:long; Field:position:String; Field:mode:long; Field:size:long; Field:color:long; Field:type:String; Field:id:long; Field:subChannelId:int; Field:subChannelName:String; Field:danmakuStyle:int; Field:danmakuImgUrl:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,GET,/rest/app/question/answer,,Query:name:String; Query:access_token:String; Query:questionId:int; Query:answer:String,,tv/acfun/core/refactor/http/service/AcFunApiService
+AcFunApiService,POST,/rest/app/task/receiveLimitedTaskAward,,Query:taskType:int,,tv/acfun/core/refactor/http/service/AcFunApiService
+ContributionService,POST,/rest/app/arubamu/add,,Field:title:String; Field:intro:String; Field:coverImage:String; Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,GET,/rest/app/resource/getHistoryAndRecommendTagList,,Query:tagId:Long; Query:subChannelId:int; Query:tagResourceType:int,,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,POST,/rest/app/moment/add,,Field:params:@NotNull String,FormUrlEncoded,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,GET,/rest/app/article/cover/config,,,,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,POST,/rest/app/tag/checkExist,,Field:tagName:@NotNull String,FormUrlEncoded,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,GET,/rest/app/article/editInfo,,"raw:str:@NotNull @Query(""articleId"") String",,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,POST,/rest/app/contribute/createVideo,,Field:originalKey:@NotNull String; Field:fileName:@NotNull String; Field:vodType:@NotNull String,FormUrlEncoded,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,POST,/rest/app/article/delete,,Field:articleId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,POST,/rest/app/contribute/getOriginalStatement,,,,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,GET,/rest/app/tag/getHotTagForMoment,,Query:count:Integer,,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,POST,/rest/app/contribute/checkPermission,,,,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,POST,/rest/app/upload/ksCloud/prepareUpload,,Field:resourceType:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,GET,/rest/app/moment/checkPermission,,,,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,POST,/rest/app/upload/ksCloud/uploadFinish,,Field:resourceType:int; Field:signature:@NotNull String; Field:token:@NotNull String; Field:errorCode:@NotNull String; Field:errorMsg:@NotNull String,FormUrlEncoded,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,GET,/rest/app/resource/recommendTagList,,Query:tagId:Long; Query:subChannelId:int; Query:tagResourceType:int,,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,POST,/rest/app/tag/suggest,,Field:keyword:@NotNull String; Field:count:int,FormUrlEncoded,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,POST,/rest/app/article/contribute,,Field:channelId:int; Field:realmId:int; Field:creationType:int; Field:title:@NotNull String; Field:tags:String; Field:tagNames:@NotNull String; Field:description:String; Field:coverUrl:String; Field:detail:@NotNull String,FormUrlEncoded,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,POST,/rest/app/arubamu/modify,,Field:arubamuId:String; Field:title:String; Field:intro:String; Field:coverImage:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,POST,/rest/app/arubamu/delete,,Field:arubamuId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,POST,/rest/app/contribute/createDouga,,Field:channelId:int; Field:creationType:int; Field:videoKey:@NotNull String; Field:title:@NotNull String; Field:coverUrl:@NotNull String; Field:vodType:@NotNull String; Field:tags:@NotNull String; Field:tagNames:@NotNull String; Field:description:@NotNull String; Field:isJoinUpCollege:boolean; Field:isKmovie:boolean; Field:fansOnlyDesc:@NotNull String; Field:publishTime:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,POST,/rest/app/user/resource/query,count=20,"Query:authorId:int; Query:resourceType:int; Query:sortType:int; Query:status:int; raw:str:@NotNull @Query(""pcursor"") String",,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,GET,/rest/app/resource/activityTagList,,Query:subChannelId:int; Query:tagResourceType:int,,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,POST,/rest/app/contribute/deleteDouga,,Field:dougaId:long,FormUrlEncoded,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,GET,/rest/app/tag/getUserHistoryTag,,Query:tagResourceType:int; Query:preDays:Integer; Query:count:Integer,,tv/acfun/core/refactor/http/service/ContributionService
+ContributionService,POST,/rest/app/article/update,,Field:articleId:long; Field:channelId:int; Field:realmId:int; Field:creationType:int; Field:title:@NotNull String; Field:tags:String; Field:tagNames:String; Field:description:String; Field:coverUrl:String; Field:detail:@NotNull String,FormUrlEncoded,tv/acfun/core/refactor/http/service/ContributionService
+LoginService,POST,/rest/app/login/sms/send,,Field:mobile:String; Field:type:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/LoginService
+LoginService,POST,/rest/app/pwd/reset,,Field:mobile:String; Field:code:String; Field:newPwd:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/LoginService
+LoginService,POST,/rest/app/login/sns/accessToken,,"FieldMap:map:Map<String, String>",FormUrlEncoded,tv/acfun/core/refactor/http/service/LoginService
+LoginService,POST,/rest/app/phone/rebind/origin,,Field:code:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/LoginService
+LoginService,POST,/rest/app/login/mobileCode,,Field:mobile:String; Field:code:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/LoginService
+LoginService,POST,/rest/app/phone/rebind/new,,Field:newMobile:String; Field:newCode:String; Field:originCode:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/LoginService
+LoginService,POST,/rest/app/sms/verifyByUser,,Field:code:String; Field:type:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/LoginService
+LoginService,GET,/rest/app/login/logout,,,,tv/acfun/core/refactor/http/service/LoginService
+LoginService,POST,/rest/app/login/mobileQuickForThreeOperator,,Field:token:String; Field:type:int; Field:appId:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/LoginService
+LoginService,POST,/rest/app/login/sns/code,,"FieldMap:map:Map<String, String>",FormUrlEncoded,tv/acfun/core/refactor/http/service/LoginService
+LoginService,GET,/rest/app/login/captcha,,,,tv/acfun/core/refactor/http/service/LoginService
+LoginService,POST,/rest/app/login/signin,,"FieldMap:map:Map<String, String>",FormUrlEncoded,tv/acfun/core/refactor/http/service/LoginService
+LoginService,POST,/rest/app/phone/bind,,Field:mobile:String; Field:code:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/LoginService
+LoginService,POST,/rest/app/pwd/modify,,Field:originPwd:String; Field:newPwd:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/LoginService
+LoginService,POST,/rest/app/pwd/setup,,Field:mobile:String; Field:code:String; Field:newPwd:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/LoginService
+LoginService,POST,/rest/app/sms/sendByUser,,Field:type:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/LoginService
+LoginService,POST,/rest/app/sms/verify,,Field:mobile:String; Field:code:String; Field:type:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/LoginService
+KwaiLiveService,POST,/rest/zt/live/authorChat/accept,,Field:liveId:@NotNull String; Field:authorChatId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/chat/accept,,Field:liveId:@NotNull String; Field:chatId:@NotNull String; Field:mediaType:int,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/author/action/manager/add,,Field:managerUserId:long,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/biz/heartbeat/byAuthor,,Field:liveId:@NotNull String; Field:biz:int,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/authorChat/ready,,Field:liveId:@NotNull String; Field:authorChatId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/authorChat/cancel,,Field:liveId:@NotNull String; Field:authorChatId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/chat/cancel,,Field:liveId:@NotNull String; Field:chatId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/changePushContent,,Field:changePushContentType:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/biz/heartbeat/byUser,,Field:liveId:@NotNull String; Field:biz:int,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/biz/heartbeat/byAuthor,,Field:liveId:@NotNull String; Field:biz:int,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/chat/ready,,Field:liveId:@NotNull String; Field:chatId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/authorAuth,,Field:kwaiLiveTest:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/chat/endByGuest,,Field:liveId:@NotNull String; Field:chatId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/chat/endByAuthor,,Field:liveId:@NotNull String; Field:chatId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/audience/action/comment,,Field:liveId:@NotNull String; Field:content:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/author/action/manager/delete,,Field:managerUserId:long,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/authorChat/end,,Field:liveId:@NotNull String; Field:authorChatId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/gift/all,,Field:kwaiLiveTest:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/authorChat/recommend,,Field:kwaiLiveTest:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/authorLiveConfig,,Field:kwaiLiveTest:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/billboard,,Field:authorId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/author/action/kickHistory,,Field:liveId:@NotNull String; Field:pcursor:String; Field:limit:Integer,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/gift/list,,Field:liveId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/author/action/manager/list,,Field:liveId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/paidShow/info,,Field:paidShowId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/pay/wallet/balance,,Field:kwaiLiveTest:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/getPlayUrls,,Field:liveId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/playBack/startPlay,,Field:liveId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/redpack/getLuckList,,Field:liveId:@NotNull String; Field:redpackId:@NotNull String; Field:redpackBizUnit:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/redpack/getToken,,Field:liveId:@NotNull String; Field:redpackId:@NotNull String; Field:redpackBizUnit:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/endSummary,,Field:liveId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/watchingList,,Field:liveId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/redpack/grab,,Field:liveId:@NotNull String; Field:redpackId:@NotNull String; Field:token:@NotNull String; Field:redpackBizUnit:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/authorChat/invite,,Field:liveId:@NotNull String; Field:inviteeId:@NotNull String; Field:inviteeLiveId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/chat/call,,Field:liveId:@NotNull String; Field:guestId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/author/action/kick,,Field:liveId:@NotNull String; Field:kickedUserId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/audience/action/like,,Field:liveId:@NotNull String; Field:count:int; Field:durationMs:long,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/manager/kick,,Field:liveId:@NotNull String; Field:kickedUserId:long,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/authorChat/closePeerSound,,Field:liveId:@NotNull String; Field:authorChatId:@NotNull String; Field:peerUserId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/paidShow/pay,,Field:paidShowId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/paidShow/queryOrder,,Field:paidShowId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/authorChat/reject,,Field:liveId:@NotNull String; Field:authorChatId:@NotNull String; Field:rejectType:int,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/chat/reject,,Field:liveId:@NotNull String; Field:chatId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/gift/sendDraw,,Field:liveId:@NotNull String; Field:giftId:@NotNull String; Field:drawInfo:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/gift/send,,Field:liveId:@NotNull String; Field:giftId:@NotNull String; Field:batchSize:int; Field:comboKey:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/audience/action/shareLive,,Field:liveId:@NotNull String; Field:sharePlatform:int,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/startPlay,,Field:authorId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/startPush,,Body:body:@NotNull MultipartBody,,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/stopPlay,,Field:liveId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/stopPush,,Field:liveId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+KwaiLiveService,POST,/rest/zt/live/authorChat/openPeerSound,,Field:liveId:@NotNull String; Field:authorChatId:@NotNull String; Field:peerUserId:@NotNull String,FormUrlEncoded,com/kwai/middleware/live/api/KwaiLiveService
+IdService,POST,/rest/app/token/get,,Field:sid:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/IdService
+IdService,POST,/rest/app/visitor/login,,Field:sid:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/IdService
+AcFunReportApiService,POST,/rest/app/log/action,,Body:abstractMessage:AbstractMessage,,tv/acfun/core/refactor/http/service/AcFunReportApiService
+LogService,POST,/rest/app/search/log,,Body:abstractMessage:AbstractMessage,,tv/acfun/core/refactor/http/service/LogService
+LogService,POST,/rest/app/report/playContent,,Body:abstractMessage:AbstractMessage,,tv/acfun/core/refactor/http/service/LogService
+InteractService,POST,/rest/zt/interact/delete,,Field:objectId:@NotNull String; Field:interactType:@NotNull String; Field:objectType:@NotNull String,FormUrlEncoded,tv/acfun/core/refactor/http/service/InteractService
+InteractService,POST,/rest/zt/interact/add,,Field:objectId:@NotNull String; Field:interactType:@NotNull String; Field:objectType:@NotNull String,FormUrlEncoded,tv/acfun/core/refactor/http/service/InteractService
+InteractService,POST,/rest/zt/interact/changeInteractType,,Field:objectId:@NotNull String; Field:addedInteractType:@NotNull String; Field:cancelledInteractType:@NotNull String; Field:objectType:@NotNull String,FormUrlEncoded,tv/acfun/core/refactor/http/service/InteractService
+PCApiService,GET,/v2/offlines/checkOffline,,,,tv/acfun/core/refactor/http/service/PCApiService
+PCApiService,GET,/v3/regions/recommendUp,pageSize=20,Query:pageNo:int,,tv/acfun/core/refactor/http/service/PCApiService
+MockLoginApiService,POST,/rest/inner/createUser,,,,tv/acfun/core/refactor/http/service/MockLoginApiService
+MockLoginApiService,POST,/rest/inner/login/signin,,"FieldMap:map:@NotNull Map<String, String>",FormUrlEncoded,tv/acfun/core/refactor/http/service/MockLoginApiService
+CscService,POST,/rest/csc/center/url/get,,Body:requestBody:@NotNull RequestBody,,tv/acfun/core/refactor/http/service/CscService
+KwaiNameVerifyService,GET,/rest/infra/id/card/user/verify/status/get,,Query:bizNameForIdCardVerify:String,,tv/acfun/core/refactor/http/service/KwaiNameVerifyService
+SafetyIdService,POST,/safetyid,,Body:requestBody:RequestBody,,tv/acfun/core/refactor/http/service/SafetyIdService
+LegacyApiService,POST,/fb/feedback/submit.aspx,,Field:title:String; Field:content:String; Field:userAgent:String; Field:isBug:String; Field:clientType:String; Field:tel:String; Field:UUID:String,FormUrlEncoded,tv/acfun/core/refactor/http/service/LegacyApiService
+LinkProxyService,POST,/api/mock/longConn/open/startService,,Body:requestBody:@NotNull RequestBody,,tv/acfun/core/refactor/http/service/LinkProxyService
+IApiService,POST,/api/upload/fragment,,Body:requestBody:RequestBody; Query:fragment_id:int; Query:content_md5:String; Query:upload_token:String,,com/kwai/video/ksuploaderkit/apicenter/IApiService
+IApiService,POST,/api/upload/complete,,Query:fragment_count:int; Query:upload_token:String,,com/kwai/video/ksuploaderkit/apicenter/IApiService
+IApiService,POST,/api/upload/apply_image_upload,,Body:requestBody:RequestBody,,com/kwai/video/ksuploaderkit/apicenter/IApiService
+IApiService,GET,/RickonFileHelper.RESUME_API,,Query:upload_token:String,,com/kwai/video/ksuploaderkit/apicenter/IApiService
+IApiService,POST,/api/upload/apply_video_upload,,Body:requestBody:RequestBody,,com/kwai/video/ksuploaderkit/apicenter/IApiService
+IApiService,POST,/api/upload/publish_image,,Body:requestBody:RequestBody,,com/kwai/video/ksuploaderkit/apicenter/IApiService
+IApiService,POST,/api/upload/publish_video,,Body:requestBody:RequestBody,,com/kwai/video/ksuploaderkit/apicenter/IApiService
+ApiService,POST,/rest/n/live/game/changeProvider,,Field:liveStreamId:String,FormUrlEncoded,com/kwai/video/ksmedialivekit/network/impl/ApiService
+ApiService,POST,/rest/n/live/game/checkResolution,,Field:isHardCode:boolean; Field:videoQualityType:int,FormUrlEncoded,com/kwai/video/ksmedialivekit/network/impl/ApiService
+ApiService,POST,/rest/n/live/game/getPushUrl,,Field:liveStreamId:String,FormUrlEncoded,com/kwai/video/ksmedialivekit/network/impl/ApiService
+ApiService,POST,/rest/n/live/game/prePush,,,,com/kwai/video/ksmedialivekit/network/impl/ApiService
+ApiService,POST,/rest/n/live/game/startPush,,Part:part:MultipartBody.Part; Part:hasLandscape:boolean; Part:KwaiLiveAuthorRoom.KEY_CAPTION:String; Part:pushInfo:String,Multipart,com/kwai/video/ksmedialivekit/network/impl/ApiService
+ApiService,POST,/rest/n/live/game/startPushOrigin,,Part:part:MultipartBody.Part; Part:liveStreamId:String; Part:hasLandscape:boolean; Part:KwaiLiveAuthorRoom.KEY_CAPTION:String; Part:pushInfo:String; Part:prePushAttach:String,Multipart,com/kwai/video/ksmedialivekit/network/impl/ApiService
+ApiService,POST,/rest/n/live/game/stopPush,,Field:liveStreamId:String,FormUrlEncoded,com/kwai/video/ksmedialivekit/network/impl/ApiService
+BiometricApiService,POST,/FaceRecognitionConstant.CHANGE_BIOMETRIC_STATE_PATH,,"Query:face_verify:String; Query:locale:String; Query:bizName:String; Query:__ZT_BIO_SIG:String; Query:zt_verify_uuid:String; FieldMap:map:Map<String, String>",FormUrlEncoded,com/kwai/middleware/facerecognition/network/BiometricApiService
+BiometricApiService,POST,/FaceRecognitionConstant.DELETE_LOCAL_AUTHENTICATION,,"Query:face_verify:String; Query:locale:String; Query:__ZT_BIO_SIG:String; Query:zt_verify_uuid:String; FieldMap:map:Map<String, String>",FormUrlEncoded,com/kwai/middleware/facerecognition/network/BiometricApiService
+BiometricApiService,POST,/FaceRecognitionConstant.FINISH_LOCAL_AUTHENTICATION,,"Query:face_verify:String; Query:locale:String; Query:ticket:String; Query:bizName:String; Query:__ZT_BIO_SIG:String; Query:zt_verify_uuid:String; FieldMap:map:Map<String, String>",FormUrlEncoded,com/kwai/middleware/facerecognition/network/BiometricApiService
+BiometricApiService,GET,/FaceRecognitionConstant.GET_BIOMETRIC_STATE_PATH,,Query:face_verify:String; Query:locale:String; Query:FaceRecognitionConstant.KEY_BIO_EGID:String; Query:model:String; Query:bizName:String; Query:FaceRecognitionConstant.KEY_PLATFORM:String; Query:zt_verify_uuid:String,,com/kwai/middleware/facerecognition/network/BiometricApiService
+BiometricApiService,POST,/FaceRecognitionConstant.REMOTE_ALLOW_BIND_PATH,,"Query:face_verify:String; Query:locale:String; Query:bizName:String; Query:zt_verify_uuid:String; FieldMap:map:Map<String, String>",FormUrlEncoded,com/kwai/middleware/facerecognition/network/BiometricApiService
+BiometricApiService,POST,/FaceRecognitionConstant.START_LOCAL_AUTHENTICATION,,"Query:face_verify:String; Query:locale:String; Query:ticket:String; Query:bizName:String; Query:__ZT_BIO_SIG:String; Query:zt_verify_uuid:String; FieldMap:map:Map<String, String>",FormUrlEncoded,com/kwai/middleware/facerecognition/network/BiometricApiService
+GatewayPayApiService,POST,/pay/account/app/user/deposit/prepay,,Field:GatewayPayConstant.C:String; Field:timestamp:long; Field:version:String; Field:KsMediaMeta.KSM_KEY_FORMAT:String; Field:sign:String; Field:b.C0:String; Field:support_order:boolean,FormUrlEncoded,com/yxcorp/gateway/pay/service/GatewayPayApiService
+GatewayPayApiService,POST,/pay/account/app/provider/{type}/auth,,Path:type:String; Field:ticket:String; Field:WithDrawBindActivity.m:String,FormUrlEncoded,com/yxcorp/gateway/pay/service/GatewayPayApiService
+GatewayPayApiService,POST,/pay/gateway/app/cashier/trade/detail,,Field:GatewayPayConstant.C:String; Field:gateway_prepay_no:String; Field:is_install_wechat_sdk:boolean; Field:is_install_alipay_sdk:boolean; Field:is_install_wechat:boolean; Field:is_install_alipay:boolean,FormUrlEncoded,com/yxcorp/gateway/pay/service/GatewayPayApiService
+GatewayPayApiService,POST,/pay/account/app/provider/{type}/bind,,Path:type:String; Field:ticket:String; Field:CommonConstants.AUTH_CODE:String; Field:WithDrawBindActivity.m:String,FormUrlEncoded,com/yxcorp/gateway/pay/service/GatewayPayApiService
+GatewayPayApiService,POST,/pay/gateway/app/cashier/trade/{provider}/{payment_method},,Path:provider:String; Path:KanasConstants.H5:String; Field:GatewayPayConstant.C:String; Field:gateway_prepay_no:String; Field:provider_channel_extra:String,FormUrlEncoded,com/yxcorp/gateway/pay/service/GatewayPayApiService
+GatewayPayApiService,POST,/pay/account/app/user/deposit/query,,Field:GatewayPayConstant.C:String; Field:WithDrawBindActivity.m:String; Field:account_deposit_no:String,FormUrlEncoded,com/yxcorp/gateway/pay/service/GatewayPayApiService
+GatewayPayApiService,POST,/pay/trade/config,,Field:GatewayPayConstant.C:String; Field:is_install_wechat_sdk:boolean; Field:is_install_alipay_sdk:boolean; Field:is_install_wechat:boolean; Field:is_install_alipay:boolean,FormUrlEncoded,com/yxcorp/gateway/pay/service/GatewayPayApiService
+GatewayPayApiService,POST,/pay/trade/prepay/{provider}/{type},,Path:provider:String; Path:type:String; Field:GatewayPayConstant.C:String; Field:timestamp:long; Field:version:String; Field:KsMediaMeta.KSM_KEY_FORMAT:String; Field:sign:String; Field:b.C0:String; Field:auth_proxy_id:String,FormUrlEncoded,com/yxcorp/gateway/pay/service/GatewayPayApiService
+YodaApiService,POST,/rest/zt/appsupport/hybrid/biz/checkupdate,,Field:bizList:@NotNull String,FormUrlEncoded,com/kwai/yoda/api/YodaApiService
+YodaApiService,POST,/rest/zt/appsupport/hybrid/pkg/checkupdate,,Field:islp:boolean; Field:icfo:boolean; Field:packageList:@NotNull String,FormUrlEncoded,com/kwai/yoda/api/YodaApiService
+UploadService,POST,/rest/log/sdk/file/upload,,"raw:params:@NotNull @PartMap Map<String, RequestBody>; raw:file:@NotNull @Part MultipartBody.Part",Multipart,com/kwai/performance/uploader/base/UploadService
+UploadService,POST,/rest/log/sdk/file/token,,"FieldMap:params:@NotNull Map<String, Object>",FormUrlEncoded,com/kwai/performance/uploader/base/UploadService
+AzerothService,GET,/rest/zt/appsupport/configs,,"QueryMap:extraParams:@NotNull Map<String, Object>",,com/kwai/middleware/azeroth/api/AzerothService
+MiddleApiService,GET,/openapi/video/live/fallback/startPush,,Query:user:String; Query:liveStreamName:String; Query:kpf:String; Query:app:String; Query:channel:String; Query:timestamp:String; Query:sign:String,,com/kwai/video/ksmedialivekit/network/impl/MiddleApiService
+FreeTrafficService,POST,/rest/zt/freeTraffic/activate/kcard/auto,,Field:simInfo:String; Field:privateIp:String,FormUrlEncoded,tv/acfun/core/common/freetraffic/FreeTrafficService
+FreeTrafficService,POST,/rest/zt/freeTraffic/dev/removeDevice,,Field:deviceId:String,FormUrlEncoded,tv/acfun/core/common/freetraffic/FreeTrafficService
+FreeTrafficService,POST,/rest/zt/freeTraffic/device/state,,Field:simInfo:String,FormUrlEncoded,tv/acfun/core/common/freetraffic/FreeTrafficService

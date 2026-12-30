@@ -37,7 +37,7 @@ acfunsdk/
 │   ├── exceptions.py            # 异常类与 need_login / not_404 装饰器
 │   ├── constants.py             # resource_type_map / routes_type_map 等映射
 │   ├── source.py                # AcSource：域名、路由、接口、频道数据等静态配置
-│   ├── app/                     # 移动端 App 相关接口（discover/media/myself/utils，不打包进 wheel）
+│   ├── app/                     # AcFun App 接口（client.py：匿名只读 P0/P1 + 登录态只读查询，随 wheel 发布）
 │   ├── ws/                      # WebSocket 子包（直播事件流、私信、Reader、协议编解码）
 │   │   ├── __init__.py          # 导出 AcLiveRoom/AcIM/LiveEvent/IMEvent 等
 │   │   ├── live.py              # AcLiveRoom/AcLiveScreen/AcLiveDanmaku
@@ -88,6 +88,8 @@ acfunsdk/
     ├── test_extra_offline.py    # page/extra.py 离线测试
     ├── test_live_offline.py     # page/live.py 离线测试
     ├── test_review_fixes.py     # 审查回归测试（历史问题修复）
+    ├── test_app_offline.py      # acfunsdk/app 匿名与登录态只读接口离线测试
+    ├── test_app_login_offline.py # Web/App 统一登录与 v2 Cookie 离线测试
     ├── test_index_dom.py        # 首页 pagelet 单元测试 + 可选集成测试
     ├── test_acer_visitor.py     # 访客集成测试（需外网）
     ├── test_acer_authenticated.py # 登录集成测试（需 Cookie，含签到写操作）
@@ -101,7 +103,7 @@ acfunsdk/
     └── test_ws_integration.py   # 真实直播 WS 集成测试（默认跳过，需显式开启）
 ```
 
-打包说明：`pyproject.toml` 使用 `hatchling` 构建。`[tool.hatch.build.targets.wheel] packages = ["acfunsdk"]` 决定 wheel 只包含 `acfunsdk/` 包，因此根目录的 `protos/` 不会进入 wheel，`acfunsdk/ws/_proto` 生成代码随包发布；`[tool.hatch.build] exclude` 只有 `acfunsdk/app` 与 `acfunsdk/src` 两项。sdist 默认包含仓库中的源文件，其中包含 `protos/` 下全部 493 个 `.proto` 以及 `acfunsdk/ws/_proto` 生成代码。
+打包说明：`pyproject.toml` 使用 `hatchling` 构建。`[tool.hatch.build.targets.wheel] packages = ["acfunsdk"]` 决定 wheel 只包含 `acfunsdk/` 包，因此根目录的 `protos/` 不会进入 wheel，`acfunsdk/ws/_proto` 生成代码随包发布；`[tool.hatch.build] exclude` 只有 `acfunsdk/src` 一项，`acfunsdk/app` 随 wheel 发布。sdist 默认包含仓库中的源文件，其中包含 `protos/` 下全部 493 个 `.proto` 以及 `acfunsdk/ws/_proto` 生成代码。
 
 ---
 
@@ -422,7 +424,7 @@ class Good:
    uv build
    ```
 
-   产物位于 `dist/`（sdist 与 wheel）。确认 wheel 中包含 `acfunsdk/` 的运行时模块且不包含 `acfunsdk/app` 与 `acfunsdk/src`（`[tool.hatch.build]` 的 exclude 配置）；wheel 不含 `protos/`（因为 `packages = ["acfunsdk"]`），但 sdist 包含 493 个 `.proto` 源文件；确认 `README.md`、`LICENSE` 等元数据正常。
+   产物位于 `dist/`（sdist 与 wheel）。确认 wheel 中包含 `acfunsdk/` 的运行时模块（含 `acfunsdk/app`）且不包含 `acfunsdk/src`（`[tool.hatch.build]` 的 exclude 配置）；wheel 不含 `protos/`（因为 `packages = ["acfunsdk"]`），但 sdist 包含 493 个 `.proto` 源文件；确认 `README.md`、`LICENSE` 等元数据正常。
 5. **发布到 PyPI**：打 tag 并创建 GitHub Release（触发 `release: published`），或手动触发 `workflow_dispatch`，由 `.github/workflows/publish.yml` 自动发布：
    - `preflight` job 检查发布凭据：若配置了 GitHub secret `PYPI_API_TOKEN` 则使用 API token；否则用 GitHub OIDC id token 调用 PyPI 的 `https://pypi.org/_/oidc/mint-token` 验证 trusted publisher。凭据未配置时 `preflight` 以 `::warning` 结束并跳过 `publish` job（workflow 不会变红），配置指引写入 job summary。
    - `publish` job 仅在 `needs.preflight.outputs.can_publish == 'true'` 时运行：构建 sdist/wheel、在干净 venv 安装 `dist/*.whl` 并 `import acfunsdk, acfunsdk.ws` 冒烟，然后发布（有 token 时用 `password: ${{ secrets.PYPI_API_TOKEN }}`，否则不传 password 走 trusted publishing）。
@@ -486,4 +488,4 @@ Trusted publishing exchange failure: invalid-publisher: valid token, but no corr
 - **已知小缺陷**：`AcHelp`/`AcReport`/`AcAcademy` 的静态方法直接调用 `httpx.post`，不继承 `Acer` 的代理与重试配置（`AcReport.submit`/`feedback`、`AcAcademy.acer_teacher` 的调用不受 `Acer(trust_env=False)` 影响）。
 - 已修复：`AcFun.resource(6, rid)` 现在抛明确的 `ValueError`（提示改用 `AcComment(rtype, rid)`）；`AcUp.report()` 与 `Comment.report()` 的 `AcReport.submit(rtype, rid, uid)` 参数顺序已修正；`VideoItem.m3u8_url()` 的返回类型注解已改为 `tuple | dict | None`。
 - **非官方库**：接口与页面结构可能随时变更；请控制请求频率、遵守 AcFun 用户协议与法律法规，并自行承担使用风险。
-- **打包范围**：`acfunsdk/app` 为移动端 App 相关接口，不打包进 wheel，不属于公开 API 的一部分；`acfunsdk/src` 同样排除在构建产物之外。wheel 不含 `protos/`（`packages = ["acfunsdk"]`），但 sdist 包含 `protos/` 下全部 493 个 `.proto` 源文件。
+- **打包范围**：`acfunsdk/app` 为 AcFun App 接口（匿名只读 P0/P1 + 登录态只读查询），随 wheel 与 sdist 发布；`acfunsdk/src` 排除在构建产物之外。wheel 不含 `protos/`（`packages = ["acfunsdk"]`），但 sdist 包含 `protos/` 下全部 493 个 `.proto` 源文件。

@@ -278,7 +278,7 @@ class AcDetail:
     resource_type = None
     resource_id = None
     is_404 = False
-    page_text = None
+    page_text: str | None = None
     page_obj = None
     __funcs = {
         "AcBangumi": ['get_video', 'comment', 'like', 'favorite', 'banana'],
@@ -299,7 +299,7 @@ class AcDetail:
         self._saver = None
         self.raw_data = {}
         self.is_404 = False
-        self.page_text = None
+        self.page_text: str | None = None
         self.page_obj = None
         self.pagelets = []
         if hasattr(self.acer, 'acsaver'):

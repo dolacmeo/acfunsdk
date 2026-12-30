@@ -37,6 +37,7 @@
 - [acfunsdk.page.extra — 辅助类](#acfunsdkpageextra--辅助类)
 - [acfunsdk.page.message — 消息](#acfunsdkpagemessage--消息)
 - [acfunsdk.page.acer — 账号模块](#acfunsdkpageacer--账号模块)
+- [App 接口：AcApp（`acer.app`）](#app-接口acappacerapp)
 - [acfunsdk.ws — WebSocket](#acfunsdkws--websocket)
 - [acfunsdk.exceptions — 异常](#acfunsdkexceptions--异常)
 
@@ -88,9 +89,10 @@ Acer(*, timeout=10, follow_redirects=True, proxy=None, trust_env=True,
 | `config` | `dict` | 全部配置项（含 `**kwargs`） |
 | `retries` / `cookie_dir` / `auto_signin` / `interval` | 同构造参数 | 配置副本 |
 | `did` | `str \| None` | 设备标识（来自 app 页 `_did` Cookie） |
-| `tokens` | `dict` | 访客：`userId`、`ssecurity`、`visitor_st`；登录：`ssecurity`、`api_st`、`api_at` |
-| `data` | `dict` | 登录用户的 `personalInfo` 信息；访客为空 `{}` |
+| `tokens` | `dict` | 访客：`userId`、`ssecurity`、`visitor_st`；Web 登录：`ssecurity`、`api_st`、`api_at`（并补 `access_token`）；App 登录：`ssecurity`、`api_st`、`access_token`、`api_at`、`userId` |
+| `data` | `dict` | Web 登录为用户 `personalInfo`；App 登录为归一化的 `LoginInfo`（含 `userId`、`userName`）；访客为空 `{}` |
 | `is_logined` | `bool` | 是否已登录 |
+| `login_mode` | `str` | 当前会话模式：`web`、`app` 或 `visitor` |
 | `uid` | `int`（property） | 登录时取 `data['userId']`，访客取 `tokens['userId']` |
 | `username` | `str \| None`（property） | `data.get('userName')` |
 | `referer` | `str`（property） | 固定为 `https://www.acfun.cn/member/` |
@@ -113,9 +115,9 @@ Acer(*, timeout=10, follow_redirects=True, proxy=None, trust_env=True,
 | --- | --- | --- |
 | `get(url_str: str, title=None)` | 页面对象 \| `None` | 等价于 `self.acfun.get(url_str, title)`，按 URL 路由 |
 | `async get_async(url_str: str, title=None)` | 页面对象 \| `None` | `await asyncio.to_thread(self.get, url_str, title)` |
-| `login(username, password, key=None, captcha=None)` | `bool` | 账号密码登录；成功时设置 `is_logined=True`、拉取个人信息并保存 `<cookie_dir>/<username>.cookies`；`key`/`captcha` 用于验证码流程 |
-| `loading(username)` | `None` | 从 `<cookie_dir>/<username>.cookies` 读取 Cookie 并恢复登录态；文件不存在抛 `FileNotFoundError`，格式错误抛 `WabbyWabbo` |
-| `logout()` | `bool` | 请求退出接口（异常被忽略），关闭旧 client 并重建，清空 `is_logined`、`data`、`tokens`、账号模块并重建 `acfun` |
+| `login(username, password, key=None, captcha=None, *, mode: Literal['web', 'app'] = 'web')` | `bool` | 统一账号密码登录入口；`mode='web'` 走 Web 登录并保持旧 Cookie 文件格式，`mode='app'` 走 `/rest/app/login/signin`（自动携带 App 公共 query/headers）并以 v2 结构保存 cookies/tokens/data；成功后设置 `is_logined=True`、`login_mode` 并拉取个人信息/令牌；登录中途失败会回滚登录状态；Web 的 `app` 页或 `personalInfo` 返回 403 时回退到 App 个人资料；单个账号模块初始化失败不阻断登录；`key`/`captcha` 用于验证码流程 |
+| `loading(username)` | `None` | 从 `<cookie_dir>/<username>.cookies` 读取 Cookie 并恢复登录态；兼容旧版平铺 Cookie 与 App v2 结构（`mode`/`did`/`cookies`/`cookie_jar`/`tokens`/`data`）；恢复 Cookie 限定 `.acfun.cn`（v2 优先按 `cookie_jar` 恢复原 domain/path），文件不存在抛 `FileNotFoundError`，格式错误或恢复后令牌刷新失败抛 `WabbyWabbo`/`AcExploded` 并回滚到恢复前状态 |
+| `logout()` | `bool` | 按当前 `login_mode` 请求退出接口（异常被忽略），关闭旧 client 并重建，清空 `is_logined`、`data`、`tokens`、账号模块并重建 `acfun` |
 | `close()` | `None` | 关闭底层 `httpx.Client` |
 | `signin()` | `bool` | **需登录**；每日签到；`data.get('signIn') is True` 时直接返回 `True`，否则以接口 `result == 0` 为成功 |
 | `acoin()` | `dict \| None` | **需登录**；蕉币账户数据（`result == 0` 返回 `data`，否则 `None`） |
@@ -131,7 +133,7 @@ Acer(*, timeout=10, follow_redirects=True, proxy=None, trust_env=True,
 
 - `_request(method: str, url: str, **kwargs) -> httpx.Response`：统一请求入口；仅 GET 使用 `retries`，对 `TimeoutException`、`ConnectError`、`HTTPError` 以及 GET 的 5xx/429 重试（退避 `min(0.5 * (attempt + 1), 2.0)` 秒；429 优先按 `Retry-After`，上限 10 秒）；重试耗尽后分别抛出 `AcExploded('网络请求超时: ...')`、`AcExploded('网络连接失败: ...')` 或 `AcExploded('网络请求失败: ...')`，并带 `url`。
 - `_from_parts(cls, client, *, did=None, tokens=None, config=None) -> Acer`：用已有 client/did/tokens 构造 Acer，不发网络请求（`AsyncAcer` 的同步 facade 使用）。
-- `_get_personal()`：获取 `did`、token、个人信息并初始化账号模块（`auto_signin=True` 时调用 `signin()`）。
+- `_get_personal()`：获取 `did`、token、个人信息并初始化账号模块（`auto_signin=True` 时调用 `signin()`）；Web 的 `app` 页或 `personalInfo` 返回 403 时跳过/回退到 App 个人资料，单个账号模块初始化失败只记录警告。
 - `_build_client()`、`_cookie_path(username)`、`_like(on_off, otype, oid)`、`__enter__` / `__exit__`（上下文管理器，退出调用 `close()`）。
 
 ```python
@@ -179,6 +181,7 @@ AsyncAcer(*, timeout=10, follow_redirects=True, proxy=None, trust_env=True,
 | `async close()` | `None` | 若已构造同步 facade 则关闭之，并 `await client.aclose()` |
 | `async get_async(url_str, title=None)` | 页面对象 \| `None` | `get()` 的别名，保留用于迁移 |
 | `acfun`（property） | `AcFun` | 返回同步 `AcFun` 工厂（通过 `_build_sync_acer()` 复用当前 Cookie/did/tokens） |
+| `app`（property） | `AcApp` | 返回同步 facade 的 `AcApp`；同步 client 透传 `transport`，并刷新已缓存 facade 的 did/tokens/cookies |
 
 **上下文管理与内部方法**：`async __aenter__()` 返回 `self`；`async __aexit__(*exc)` 调用 `close()` 并返回 `False`；`async _ensure_init()` 完成首次初始化并校验 app 页状态码（非 200 抛 `AcExploded`）与 token `result`（非 0 抛 `WabbyWabbo`）；`_build_sync_acer()` / `async _sync_acer()` 构造或返回同步 facade。
 
@@ -1160,6 +1163,68 @@ BananaMall(acer)
 | `my_items(page: int = 1, size: int = 30)` | `dict` | 我的商品；`result != 0` 抛 `WabbyWabbo` |
 | `set_item(pid: int, on_off: bool = True)` | `bool` | 上架/下架商品；返回 `result == 0` |
 | `my_orders()` | 不返回 | 当前直接抛 `PermissionError('接口未知：缺少足够样本获取翻页接口请求')` |
+
+## App 接口：AcApp（`acer.app`）
+
+`acfunsdk.app.AcApp`，通过 `acer.app` 访问；覆盖**匿名只读 P0/P1 + 登录态只读查询（P2，含钱包查询）**，方法返回 App 接口原始 JSON（`dict`/`list`）。请求自动附带 `https://api-new.app.acfun.cn` 公共 query 与 App headers；HTTP 非 200 抛 `AcExploded`，`result != 0` 抛 `WabbyWabbo`。写操作、系统推送、充值/支付等见 `docs/plans/20261230-app-feature-catalog.md`。钱包与 `comment/list` 等需要 `sign` 的接口当前可能返回 `result=105001`。
+
+```python
+from acfunsdk import Acer
+
+with Acer() as acer:
+    print(acer.app.nav_bar())
+    print(acer.app.selection_feed(count=10))
+    print(acer.app.douga_info(4741185))
+    print(acer.app.new_danmaku_list(6430725))  # videoId, resourceType=9
+    print(acer.app.search_video('猫'))
+```
+
+**P0（已验证匿名只读）**
+
+| 方法 | 接口 |
+| --- | --- |
+| `nav_bar()` | `GET /rest/app/configuration/navigationBar` |
+| `search_recommend()` | `GET /rest/app/search/recommend` |
+| `selection(mkey=None)` | `GET /rest/app/selection` |
+| `selection_feed(pcursor='', count=10, ext_params=None, mkey=None)` | `POST /rest/app/selection/feed` |
+| `discovery_tags(pcursor='', resource_count_per_tag=3)` | `POST /rest/app/discovery/feed/tags` |
+| `douga_info(douga_id, mkey=None, video_id=None)` | `GET /rest/app/douga/info` |
+| `video(douga_id, data=None)` | 复用现有 `AcVideo`：未传 `data` 时调用 `douga_info` 并返回 `AcVideo` 对象（预填 App 数据，不再回源 Web 详情页覆盖） |
+| `danmaku(video_id, parent=None, count=200, enable_advanced=True, sort_type=1, asc=False, max_pages=10)` | 复用现有 `AcDanmaku`：自动分页调用 `new_danmaku_list` 并返回弹幕集合 |
+| `search_video(keyword, request_id=None, sort_type=1, channel_id=None, pcursor='', mkey=None, arubamu_id=None)` | `GET /rest/app/search/video` |
+| `new_danmaku_list(resource_id, resource_type=9, enable_advanced=True, pcursor='', count=20, sort_type=1, asc=False)` | `POST /rest/app/new-danmaku/list`；`resource_id` 为视频 `videoId`（分 P id），`resource_type=9` |
+
+**P1（匿名只读）**
+
+| 分类 | 方法 |
+| --- | --- |
+| 首页/发现 | `discovery_resources`、`tag_feed`、`feed_profile`、`feed_hot_bangumi`、`feed_related_general`、`feed_square`、`tag_recommend`、`tag_categories`、`tag_resources`、`operations` |
+| 频道/文章 | `channel_all`、`channel_second_level`、`channel_resources`、`article_channel_home`、`article_channel_search`、`article_channel_reco`、`article_info`（`ac` 前缀会自动剥离） |
+| 视频/播放 | `play_m3u8_v2`、`play_mp4` |
+| 弹幕 | `new_danmaku_poll`、`new_danmaku_poll_by_position`、`new_danmaku_preload` |
+| 番剧 | `new_bangumi_detail`、`new_bangumi_list`、`new_bangumi_index`、`new_bangumi_item_list`、`new_bangumi_schedule` |
+| 用户/排行 | `user_info`、`rank_condition`、`rank_channel`、`rank_hot`、`rank_banana`、`rank_young_star` |
+| 搜索 | `search_complex`、`search_user`、`search_article`、`search_bgm`、`search_album`、`search_tag`、`search_suggest`、`search_recommend_resource` |
+| 直播观看 | `live_info`、`live_tab_list`、`live_channel`、`live_schedule_list` |
+
+**登录态查询（P2，需登录）**
+
+| 分类 | 方法 |
+| --- | --- |
+| 用户/消息 | `personal_info`、`message_load(type=1, pcursor='')`、`message_clear`、`message_config(mkey=None)`、`clock(access_token=None)` |
+| 历史/稍后再看 | `history_list(pcursor='', resource_types=None)`、`later_list(pcursor='', count=20)` |
+| 任务/标签 | `task_panel`、`task_completion`、`tag_stow_list(pcursor='', count=20)` |
+| 钱包查询 | `wallet_balance`、`wallet_coupons`、`wallet_coupon_records(status=0, pcursor='')`、`wallet_pay_records(type=0, pcursor='')`、`wallet_deposit_products`、`wallet_deposit_gifts`、`wallet_reward_card_info(resource_id, resource_type=2, position='')` |
+| 关注/追番 feed | `favorite_bangumi_feed(...)`、`follow_feed(...)`、`follow_douga_feed(...)` |
+| 关注/粉丝团 | `relation_groups`、`relation_follows(to_user_id='', pcursor='', count=20, action=0, page=None, group_id=None)`、`relation_is_following(to_user_ids)`、`relation_followings_with_groups`、`relation_specify_group(to_user_id)`、`fansclub_medal_list(uper_id)`、`fansclub_medal_detail(uper_id)`、`fansclub_medal_extra_info(uper_id)`、`fansclub_user_info(user_id)`、`fansclub_live_medal_info(uper_id)` |
+| 收藏/专辑/稿件 | `favorite_folders(resource_id=None)`、`favorite_folder_info(folder_id)`、`favorite_douga_list(cursor='', count=20)`、`favorite_article_list(cursor='', count=20)`、`favorite_album_list(cursor='', count=20)`、`favorite_bangumi_list(cursor='', count=20)`、`favorite_is_favorite(resource_ids, resource_type=2)`、`arubamu_get_by_id(arubamu_id)`、`arubamu_content_list(arubamu_id, page=1, size=20)`、`arubamu_my_list(page=1, size=20)`、`manage_video_list(douga_id='')`、`manage_douga_list` |
+
+其他：
+
+- `raw(method, path, params=None, data=None, check=True)`：直接调用尚未封装的 App 接口，`path` 必须以 `/` 开头。
+- `AsyncAcer.app`：返回同步 facade 的 `AcApp`（方法为同步调用）。
+- 评论列表 `comment/list` 暂未封装：匿名与当前登录态请求均返回 `result=105001`，待解决 App `sign` 后再补；Web 端评论仍用 `AcComment`。
+- 钱包查询接口已封装，但当前未带 App `sign` 时同样返回 `result=105001`，待后续补充签名能力。
 
 ---
 

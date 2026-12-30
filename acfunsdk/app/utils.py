@@ -42,7 +42,7 @@ __author__ = 'dolacmeo'
 #     "url_page": "",
 #     "acPlatform": "ANDROID_PHONE",
 #     "tag": "0",
-#     "udid": "69590881-c9f4-37e2-bac4-b14de878e207",
+#     "udid": "<udid>",
 #     "net": "WIFI",
 #     "Content-Type": "application/json; charset=UTF-8",
 #     # "sign": "123",
@@ -60,7 +60,7 @@ __author__ = 'dolacmeo'
 #     "sys_name": "android",
 #     "socName": "Qualcomm%20Snapdragon%2081150",
 #     "appMode": 0,
-#     "did": "69590881-c9f4-37e2-bac4-b14de878e207",
+#     "did": "<udid>",
 # }
 
 if __name__ == '__main__':

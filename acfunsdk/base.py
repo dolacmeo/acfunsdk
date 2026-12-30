@@ -46,6 +46,7 @@ class Acer:
     tokens: Dict[str, str]
 
     is_logined: bool
+    login_mode: str
     message: Optional[MyMessage]
     fansclub: Optional[MyFansClub]
     moment: Optional[MyMoment]
@@ -81,6 +82,7 @@ class Acer:
         self.data = {}
         self.tokens = {}
         self.is_logined = False
+        self.login_mode = 'web'
         self.message = None
         self.fansclub = None
         self.moment = None
@@ -94,7 +96,7 @@ class Acer:
         if "loading" in kwargs:
             self.loading(kwargs['loading'])
         elif "username" in kwargs and "password" in kwargs:
-            self.login(kwargs['username'], kwargs['password'])
+            self.login(kwargs['username'], kwargs['password'], mode=kwargs.get('login_mode', 'web'))
         else:
             self._get_personal()
         self.acfun = AcFun(self)
@@ -126,6 +128,7 @@ class Acer:
         self.data = {}
         self.tokens = dict(tokens or {})
         self.is_logined = False
+        self.login_mode = 'web'
         self.message = None
         self.fansclub = None
         self.moment = None
@@ -269,7 +272,20 @@ class Acer:
         """在线程池中执行 get，返回对应页面或资源对象。"""
         return await asyncio.to_thread(self.get, url_str, title)
 
-    def _get_personal(self):
+    def _init_account_modules(self):
+        """初始化登录后可用的 Web 端账号子模块。"""
+        self.message = MyMessage(self)
+        self.fansclub = MyFansClub(self)
+        self.moment = MyMoment(self)
+        self.follow = MyFollow(self)
+        self.favourite = MyFavourite(self)
+        self.album = MyAlbum(self)
+        self.contribute = MyContribute(self)
+        self.danmaku = MyDanmaku(self)
+        self.bananamall = BananaMall(self)
+
+    def _get_personal(self, mode: str | None = None):
+        """加载设备 did、登录/访客令牌与个人信息；mode 为 web/app。"""
         try:
             live_page_req = self._request("GET", AcSource.routes['app'])
             if live_page_req.status_code != 200:
@@ -279,33 +295,53 @@ class Acer:
                 )
             self.did = live_page_req.cookies.get('_did')
             if self.is_logined:
-                api_req = self._request("POST", AcSource.apis['token'], data={"sid": "acfun.midground.api"})
+                login_mode = mode or getattr(self, 'login_mode', 'web')
+                if login_mode not in ('web', 'app'):
+                    login_mode = 'web'
+                token_url = AcSource.apis['token_app'] if login_mode == 'app' else AcSource.apis['token']
+                api_req = self._request("POST", token_url, data={"sid": "acfun.midground.api"})
                 if api_req.status_code != 200:
-                    raise AcExploded(f"token API请求失败 HTTP {api_req.status_code}", url=AcSource.apis['token'], status_code=api_req.status_code)
+                    raise AcExploded(f"token API请求失败 HTTP {api_req.status_code}", url=token_url, status_code=api_req.status_code)
                 api_data = api_req.json()
-                if api_data.get("result") != 0:
+                if api_data.get("result") not in (0, None):
                     raise WabbyWabbo(f"midground token API result={api_data.get('result')!r}")
-                self.tokens = {
-                    "ssecurity": api_data.get("ssecurity", ''),
-                    "api_st": api_data.get("acfun.midground.api_st", ''),
-                    "api_at": api_data.get("acfun.midground.api.at", ''),
-                }
-                info_req = self._request("GET", AcSource.apis['personalInfo'])
-                if info_req.status_code != 200:
-                    raise AcExploded(f"personalInfo API请求失败 HTTP {info_req.status_code}", url=AcSource.apis['personalInfo'], status_code=info_req.status_code)
-                info_data = info_req.json()
-                if info_data.get("result") != 0:
-                    raise WabbyWabbo(f"personalInfo API result={info_data.get('result')!r}")
-                self.data = info_data.get('info') or {}
-                self.message = MyMessage(self)
-                self.fansclub = MyFansClub(self)
-                self.moment = MyMoment(self)
-                self.follow = MyFollow(self)
-                self.favourite = MyFavourite(self)
-                self.album = MyAlbum(self)
-                self.contribute = MyContribute(self)
-                self.danmaku = MyDanmaku(self)
-                self.bananamall = BananaMall(self)
+                ssecurity = api_data.get("ssecurity", '')
+                api_st = api_data.get("acfun.midground.api_st", '')
+                if login_mode == 'app':
+                    app_token = (self.tokens.get('access_token') or self.tokens.get('api_at')
+                                 or self.client.cookies.get('old_token') or self.client.cookies.get('token') or '')
+                    user_id = api_data.get('userId') or self.data.get('userId') or self.tokens.get('userId')
+                    self.tokens = {
+                        'ssecurity': ssecurity,
+                        'api_st': api_st,
+                        'access_token': app_token,
+                        'api_at': app_token,
+                    }
+                    if user_id not in (None, ''):
+                        self.tokens['userId'] = user_id
+                        self.data.setdefault('userId', user_id)
+                    if api_st:
+                        self.client.cookies.set('acfun.midground.api_st', api_st)
+                    self.login_mode = 'app'
+                else:
+                    self.tokens = {
+                        "ssecurity": ssecurity,
+                        "api_st": api_st,
+                        "api_at": api_data.get("acfun.midground.api.at", ''),
+                    }
+                    access_token = (self.tokens['api_at'] or self.client.cookies.get('old_token')
+                                    or self.client.cookies.get('token') or '')
+                    if access_token:
+                        self.tokens['access_token'] = access_token
+                    self.login_mode = 'web'
+                    info_req = self._request("GET", AcSource.apis['personalInfo'])
+                    if info_req.status_code != 200:
+                        raise AcExploded(f"personalInfo API请求失败 HTTP {info_req.status_code}", url=AcSource.apis['personalInfo'], status_code=info_req.status_code)
+                    info_data = info_req.json()
+                    if info_data.get("result") != 0:
+                        raise WabbyWabbo(f"personalInfo API result={info_data.get('result')!r}")
+                    self.data = info_data.get('info') or {}
+                self._init_account_modules()
                 if self.config.get('auto_signin') is True:
                     self.signin()  # 自动签到
             else:
@@ -320,6 +356,7 @@ class Acer:
                     "ssecurity": api_data.get("acSecurity", ''),
                     "visitor_st": api_data.get("acfun.api.visitor_st", ''),
                 }
+                self.login_mode = 'visitor'
         except json.JSONDecodeError as e:
             logging.error(f"JSON解析错误: {e}")
             raise WabbyWabbo("API响应格式错误") from e
@@ -339,8 +376,27 @@ class Acer:
         base = self.cookie_dir if self.cookie_dir is not None else os.getcwd()
         return os.path.join(os.fspath(base), f"{username}.cookies")
 
+    def _save_cookie_file(self, username):
+        """保存 Cookie 文件：Web 模式沿用旧格式，App 模式保存 v2 结构（含 mode/tokens/data）。"""
+        if getattr(self, 'login_mode', 'web') == 'app':
+            payload = {
+                'version': 2,
+                'mode': 'app',
+                'cookies': dict(self.client.cookies.items()),
+                'tokens': dict(self.tokens),
+                'data': dict(self.data),
+            }
+        else:
+            payload = dict(self.client.cookies.items())
+        cookie = json.dumps(payload, separators=(',', ':'), ensure_ascii=False)
+        cookie = B64s(cookie.encode(), len(username)).b64encode()
+        cookie_path = self._cookie_path(username)
+        os.makedirs(os.path.dirname(cookie_path) or '.', exist_ok=True)
+        with open(cookie_path, 'wb') as f:
+            f.write(cookie)
+
     def loading(self, username):
-        """从 cookie_dir（默认当前目录）读取 <username>.cookies 并恢复登录态。"""
+        """从 cookie_dir（默认当前目录）读取 <username>.cookies 并恢复登录态；兼容旧版平铺 Cookie 与 v2 结构。"""
         cookie_path = self._cookie_path(username)
         try:
             with open(cookie_path, 'rb') as f:
@@ -352,38 +408,78 @@ class Acer:
             cookie_json = json.loads(cookie.decode())
             if not isinstance(cookie_json, dict):
                 raise ValueError("cookie 内容不是 JSON 对象")
-            self.client.cookies.update(cookie_json)
+            if cookie_json.get('version') == 2 and isinstance(cookie_json.get('cookies'), dict):
+                self.login_mode = cookie_json.get('mode') if cookie_json.get('mode') in ('web', 'app') else 'web'
+                self.tokens = dict(cookie_json.get('tokens') or {})
+                self.data = dict(cookie_json.get('data') or {})
+                self.client.cookies.update(cookie_json['cookies'])
+            else:
+                self.client.cookies.update(cookie_json)
+                self.login_mode = 'web'
         except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as e:
             raise WabbyWabbo(f"Cookie 文件格式错误: {cookie_path} ({e})") from e
         self.is_logined = True
         self._get_personal()
 
-    def login(self, username, password, key=None, captcha=None) -> bool:
-        """使用账号密码登录；成功后保存编码后的 Cookie 文件（B64s 简单编码，非加密）并加载个人信息，返回是否登录成功。"""
+    def login(self, username, password, key=None, captcha=None, *, mode: str = 'web') -> bool:
+        """使用账号密码登录，mode 选择 Web 或 App 登录接口。
+
+        Web 模式沿用旧流程与旧 Cookie 文件格式；App 模式调用 /rest/app/login/signin，
+        以 v2 结构保存 cookies/tokens/data，并让后续 App 接口复用同一登录态。
+        """
+        if mode not in ('web', 'app'):
+            raise ValueError(f"不支持的登录模式: {mode!r}")
         form_data = {
             "username": username,
             "password": password,
             "key": key or "",
             "captcha": captcha or ""
         }
+        if mode == 'app':
+            api_req = self._request("POST", AcSource.apis['login_app'], data=form_data)
+            result = api_req.json()
+            ok = result.get('result', 0 if result.get('token') else 1) == 0
+            self.is_logined = ok
+            if ok is True:
+                self.login_mode = 'app'
+                access_token = result.get('token') or ''
+                ac_pass = result.get('acPasstoken') or result.get('acPassToken') or ''
+                user_id = result.get('userid', result.get('userId'))
+                self.tokens = {'access_token': access_token} if access_token else {}
+                self.data = {k: v for k, v in result.items() if k not in (
+                    'token', 'acPasstoken', 'acPassToken', 'acSecurity', 'password'
+                )}
+                if user_id is not None:
+                    self.data['userId'] = user_id
+                self.data['userName'] = result.get('username', result.get('userName'))
+                cookie_values = {}
+                if user_id not in (None, ''):
+                    cookie_values['auth_key'] = str(user_id)
+                    cookie_values['userId'] = str(user_id)
+                if ac_pass:
+                    cookie_values['acPasstoken'] = ac_pass
+                if access_token:
+                    cookie_values['old_token'] = access_token
+                if cookie_values:
+                    self.client.cookies.update(cookie_values)
+                self._get_personal()
+                self._save_cookie_file(username)
+            return self.is_logined
         api_req = self._request("POST", AcSource.apis['login'], data=form_data)
         result = api_req.json()
         self.is_logined = result.get('result', 1) == 0
         if self.is_logined is True:
+            self.login_mode = 'web'
             self._get_personal()
-            cookie = json.dumps(dict(self.client.cookies.items()), separators=(',', ':'))
-            cookie = B64s(cookie.encode(), len(username)).b64encode()
-            cookie_path = self._cookie_path(username)
-            os.makedirs(os.path.dirname(cookie_path) or '.', exist_ok=True)
-            with open(cookie_path, 'wb') as f:
-                f.write(cookie)
+            self._save_cookie_file(username)
         return self.is_logined
 
     def logout(self) -> bool:
         """退出登录并重置客户端会话与个人子模块。"""
         self._close_ws_sessions()
         try:
-            self._request("GET", AcSource.apis['logout'])
+            logout_url = AcSource.apis['logout_app'] if getattr(self, 'login_mode', 'web') == 'app' else AcSource.apis['logout']
+            self._request("GET", logout_url)
         except (httpx.HTTPError, AcExploded):
             pass
         finally:
@@ -402,6 +498,7 @@ class Acer:
     def _clear_session_state(self):
         """清空登录态与账号子模块，并重建 AcFun 入口。"""
         self.is_logined = False
+        self.login_mode = 'visitor'
         self.data = dict()
         self.tokens = dict()
         self.message = None

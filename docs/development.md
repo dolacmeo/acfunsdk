@@ -89,6 +89,7 @@ acfunsdk/
     ├── test_live_offline.py     # page/live.py 离线测试
     ├── test_review_fixes.py     # 审查回归测试（历史问题修复）
     ├── test_app_offline.py      # acfunsdk/app 匿名只读 App 接口离线测试
+    ├── test_app_login_offline.py # Web/App 统一登录与 v2 Cookie 离线测试
     ├── test_index_dom.py        # 首页 pagelet 单元测试 + 可选集成测试
     ├── test_acer_visitor.py     # 访客集成测试（需外网）
     ├── test_acer_authenticated.py # 登录集成测试（需 Cookie，含签到写操作）

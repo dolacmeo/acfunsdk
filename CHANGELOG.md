@@ -7,6 +7,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- 新增 `acfunsdk.app.AcApp`（`acer.app`），首期封装匿名只读 P0/P1 App 接口（导航、精选/发现、频道/标签、视频详情/播放信息、弹幕列表/轮询、搜索、排行、番剧、文章、用户、直播基础信息等 53 个方法 + `raw()`）；`acfunsdk/app` 现已纳入 wheel 与 sdist。
+- 统一登录入口：`Acer.login(..., mode='app')`；App 模式调用 `/rest/app/login/signin` 与 `/rest/app/token/get`，以 v2 Cookie 文件结构保存 cookies/tokens/data；`loading()` 兼容旧版平铺 Cookie 与 v2 结构；`Acer.login_mode` 记录当前模式。
+- 新增 `tests/test_app_offline.py`、`tests/test_app_login_offline.py`，离线测试增至 239 项；新增 App 功能目录与凭证/推送/钱包分析文档。
+
 ### Fixed
 
 - 修复 `MyFavourite.cancel()` 取消收藏失败：视频改用 `POST /rest/pc-direct/favorite/resource/remove`（`resourceId` + `delFolderIds`），番剧/文章/合辑改用 `POST /rest/pc-direct/unFavorite`（`resourceIds` 复数 + `resourceType`）；此前统一走 `unFavorite` + `delFolderIds` 会返回 `result=11` 无法取消。

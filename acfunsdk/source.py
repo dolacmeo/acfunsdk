@@ -98,8 +98,11 @@ class AcSource:
         'video_feed':           f"{scheme}://{domains['main']}/rest/pc-direct/feed/webPush",
         # 用户相关
         'login':                f"{scheme}://{domains['id_api']}/rest/web/login/signin",
+        'login_app':            f"{scheme}://{domains['id_api']}/rest/app/login/signin",
         'logout':               f"{scheme}://{domains['id_api']}/rest/web/logout",
+        'logout_app':           f"{scheme}://{domains['id_api']}/rest/app/login/logout",
         'token':                f"{scheme}://{domains['id_api']}/rest/web/token/get",
+        'token_app':            f"{scheme}://{domains['id_api']}/rest/app/token/get",
         'token_visitor':        f"{scheme}://{domains['id_api']}/rest/app/visitor/login",
         'bind_ksaccount':       f"{scheme}://{domains['id_api']}/rest/web/central/ksaccount/status",
         'signIn':               f"{scheme}://{domains['main']}/rest/pc-direct/user/signIn",

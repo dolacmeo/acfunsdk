@@ -1,6 +1,6 @@
 # AcFun App 功能目录（SDK 化对照）
 
-> 状态：**方向已确认；首期 P0/P1 匿名只读已落地；登录/推送/钱包等待后续确认**
+> 状态：**方向已确认；首期 P0/P1 匿名只读与统一登录 mode 已落地；账号模块/推送/钱包等待后续**
 > 分支：`develop-app`（独立 worktree，不占用 `develop-saver`）  
 > 日期：2026-12-30  
 > 依据：[APK 7.11.0.1334 调研报告](../acfun-app-7.11.0.1334-research.md)、[441 条接口清单](../acfun-app-7.11.0.1334-endpoints.csv)、现有 [API 参考](../api.md)
@@ -229,7 +229,7 @@
 
 ### 6.6 仍需确认（不阻塞首期）
 
-1. 统一登录 mode 参数的具体参数名与 Cookie 文件格式（建议先实现 `mode`，真实账号验证后再定 App token 持久化细节）。
+1. 统一登录 mode 参数与 v2 Cookie 结构已实现并通过离线测试；仍需用真实账号验证“Web 的 `api_at` 是否等同 App 的 `access_token`”以及 App 登录后 Web 账号模块的兼容性。
 2. 系统通知栏推送是否需要投入 Android 配套方案；纯 Python 首期只做消息中心 + IM 实时。
 3. 充值/支付是否接受“仅查询/仅生成订单”，还是需要专门评估 Android 收银台方案。
 
@@ -237,9 +237,10 @@
 
 - 新增 `acfunsdk/app/client.py` 的 `AcApp`，通过 `acer.app` 访问；已实现匿名只读 P0/P1 接口（导航、精选/发现、频道/标签、视频详情与播放信息、弹幕列表/轮询、搜索各类型、排行、番剧、文章、用户、直播基础信息等）。
 - `acfunsdk/app` 已从 `pyproject.toml` 的构建排除项移除；`uv build` 生成的 wheel 已包含 `acfunsdk/app/*.py`。
-- 新增 `tests/test_app_offline.py`（7 项）；全量离线测试 234 项通过，ruff/mypy 通过。
-- 尚未实现：统一登录（mode 参数）、`comment/list`（105001 待解）、消息中心/钱包查询、系统推送、充值/支付、直播主播端。
+- 新增 `tests/test_app_offline.py`（7 项）与 `tests/test_app_login_offline.py`（5 项）；全量离线测试 239 项通过，ruff/mypy 通过。
+- 统一登录 `Acer.login(..., mode='app')` 已实现：Web 保持旧 Cookie 文件格式；App 走 `/rest/app/login/signin` + `/rest/app/token/get`，以 v2 结构保存 cookies/tokens/data；`loading()` 兼容旧格式与 v2；App 登录后 `acer.app` 直接复用 `uid`/`access_token`。
+- 尚未实现：`comment/list`（105001 待解）、账号模块 App provider、消息中心/钱包查询、系统推送、充值/支付、直播主播端。
 
 ---
 
-修订记录：v1.0（2026-12-30）待确认目录；v1.1（2026-12-30）按用户确认更新口径，补充凭证/推送/钱包分析，首期 P0/P1 进入实施；v1.2（2026-12-30）记录首期落地结果。
+修订记录：v1.0（2026-12-30）待确认目录；v1.1（2026-12-30）按用户确认更新口径，补充凭证/推送/钱包分析，首期 P0/P1 进入实施；v1.2（2026-12-30）记录首期落地结果；v1.3（2026-12-30）补充统一登录 mode 实现记录。

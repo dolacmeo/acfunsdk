@@ -89,9 +89,10 @@ Acer(*, timeout=10, follow_redirects=True, proxy=None, trust_env=True,
 | `config` | `dict` | 全部配置项（含 `**kwargs`） |
 | `retries` / `cookie_dir` / `auto_signin` / `interval` | 同构造参数 | 配置副本 |
 | `did` | `str \| None` | 设备标识（来自 app 页 `_did` Cookie） |
-| `tokens` | `dict` | 访客：`userId`、`ssecurity`、`visitor_st`；登录：`ssecurity`、`api_st`、`api_at` |
-| `data` | `dict` | 登录用户的 `personalInfo` 信息；访客为空 `{}` |
+| `tokens` | `dict` | 访客：`userId`、`ssecurity`、`visitor_st`；Web 登录：`ssecurity`、`api_st`、`api_at`（并补 `access_token`）；App 登录：`ssecurity`、`api_st`、`access_token`、`api_at`、`userId` |
+| `data` | `dict` | Web 登录为用户 `personalInfo`；App 登录为归一化的 `LoginInfo`（含 `userId`、`userName`）；访客为空 `{}` |
 | `is_logined` | `bool` | 是否已登录 |
+| `login_mode` | `str` | 当前会话模式：`web`、`app` 或 `visitor` |
 | `uid` | `int`（property） | 登录时取 `data['userId']`，访客取 `tokens['userId']` |
 | `username` | `str \| None`（property） | `data.get('userName')` |
 | `referer` | `str`（property） | 固定为 `https://www.acfun.cn/member/` |
@@ -114,9 +115,9 @@ Acer(*, timeout=10, follow_redirects=True, proxy=None, trust_env=True,
 | --- | --- | --- |
 | `get(url_str: str, title=None)` | 页面对象 \| `None` | 等价于 `self.acfun.get(url_str, title)`，按 URL 路由 |
 | `async get_async(url_str: str, title=None)` | 页面对象 \| `None` | `await asyncio.to_thread(self.get, url_str, title)` |
-| `login(username, password, key=None, captcha=None)` | `bool` | 账号密码登录；成功时设置 `is_logined=True`、拉取个人信息并保存 `<cookie_dir>/<username>.cookies`；`key`/`captcha` 用于验证码流程 |
-| `loading(username)` | `None` | 从 `<cookie_dir>/<username>.cookies` 读取 Cookie 并恢复登录态；文件不存在抛 `FileNotFoundError`，格式错误抛 `WabbyWabbo` |
-| `logout()` | `bool` | 请求退出接口（异常被忽略），关闭旧 client 并重建，清空 `is_logined`、`data`、`tokens`、账号模块并重建 `acfun` |
+| `login(username, password, key=None, captcha=None, *, mode: Literal['web', 'app'] = 'web')` | `bool` | 统一账号密码登录入口；`mode='web'` 走 Web 登录并保持旧 Cookie 文件格式，`mode='app'` 走 `/rest/app/login/signin` 并以 v2 结构保存 cookies/tokens/data；成功后设置 `is_logined=True`、`login_mode` 并拉取个人信息/令牌；`key`/`captcha` 用于验证码流程 |
+| `loading(username)` | `None` | 从 `<cookie_dir>/<username>.cookies` 读取 Cookie 并恢复登录态；兼容旧版平铺 Cookie 与 App v2 结构；文件不存在抛 `FileNotFoundError`，格式错误抛 `WabbyWabbo` |
+| `logout()` | `bool` | 按当前 `login_mode` 请求退出接口（异常被忽略），关闭旧 client 并重建，清空 `is_logined`、`data`、`tokens`、账号模块并重建 `acfun` |
 | `close()` | `None` | 关闭底层 `httpx.Client` |
 | `signin()` | `bool` | **需登录**；每日签到；`data.get('signIn') is True` 时直接返回 `True`，否则以接口 `result == 0` 为成功 |
 | `acoin()` | `dict \| None` | **需登录**；蕉币账户数据（`result == 0` 返回 `data`，否则 `None`） |
